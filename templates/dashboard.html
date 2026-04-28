@@ -1,0 +1,2759 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kronos.io - Neural Network Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+
+</head>
+<body>
+<a class="skip-link" href="#workspace">Skip to workspace</a>
+
+<!-- ═══════════════════════════════════════════════════════
+     TOOLBAR  (Task 1 — left-side / top bar)
+════════════════════════════════════════════════════════ -->
+<header id="toolbar" role="banner" aria-label="Toolbar">
+
+  <!-- Brand -->
+  <div class="toolbar-brand">
+    <div class="brand-dots" aria-hidden="true">
+      <span class="dot dot-red"></span>
+      <span class="dot dot-yellow"></span>
+      <span class="dot dot-green"></span>
+    </div>
+    <div>
+      <span class="brand-name">kronos.io</span>
+      <span class="brand-sub">NEURAL NETWORK VISUALIZER · 784→64→32→10</span>
+    </div>
+  </div>
+
+  <div class="toolbar-sep" aria-hidden="true"></div>
+
+  <!-- Panel toggles -->
+  <nav class="toolbar-panels" aria-label="Panel controls" style="display:flex;gap:4px;">
+    <button id="btn-toggle-log"     class="toolbar-btn panel-toggle" aria-pressed="false"
+            aria-controls="panel-log"     title="Toggle Log Terminal">&#9654; LOG</button>
+    <button id="btn-toggle-metrics" class="toolbar-btn panel-toggle" aria-pressed="false"
+            aria-controls="panel-metrics" title="Toggle Metrics Panel">&#9636; METRICS</button>
+    <button id="btn-toggle-drawing" class="toolbar-btn panel-toggle" aria-pressed="false"
+            aria-controls="panel-drawing" title="Toggle Drawing Window">&#9998; DRAW</button>
+    <button id="btn-toggle-image"   class="toolbar-btn panel-toggle" aria-pressed="false"
+            aria-controls="panel-image"   title="Toggle Current Image">&#9635; IMAGE</button>
+    <button id="btn-toggle-layers"  class="toolbar-btn panel-toggle" aria-pressed="false"
+            aria-controls="panel-layers"  title="Toggle Layer Info">&#9776; LAYERS</button>
+  </nav>
+
+  <div class="toolbar-sep" aria-hidden="true"></div>
+
+  <!-- Training controls -->
+  <div role="group" aria-label="Training controls" style="display:flex;align-items:center;gap:6px;">
+    <button id="btn-start-training" class="toolbar-btn btn-primary" title="Start Training">&#9654; TRAIN</button>
+    <div id="training-progress-wrap" class="training-progress-wrap" aria-hidden="true" style="position:relative;">
+      <div id="training-progress-bar" class="training-progress-bar"
+           role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+      <span id="training-progress-text" style="position:absolute;top:-14px;left:0;font-size:9px;color:var(--green);white-space:nowrap;"></span>
+    </div>
+  </div>
+
+  <div class="toolbar-sep" aria-hidden="true"></div>
+
+  <!-- Session management -->
+  <div role="group" aria-label="Session management" style="display:flex;gap:4px;">
+    <button id="btn-save-session" class="toolbar-btn" title="Save Session">&#8595; SAVE</button>
+    <button id="btn-load-session" class="toolbar-btn" title="Load Session">&#8593; LOAD</button>
+    <input id="session-file-input" type="file" accept=".json" aria-label="Load session file" style="display:none">
+  </div>
+
+  <!-- Status indicator -->
+  <div id="status-indicator" class="status-indicator" role="status" aria-live="polite">
+    <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+    <span id="status-text">IDLE</span>
+  </div>
+
+  <!-- Theme toggle -->
+  <button id="btn-theme-toggle" class="toolbar-btn" title="Toggle light/dark mode" aria-label="Toggle light/dark mode">
+    <svg id="theme-icon-dark" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+    </svg>
+    <svg id="theme-icon-light" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  </button>
+
+</header>
+
+<!-- ═══════════════════════════════════════════════════════
+     WORKSPACE
+════════════════════════════════════════════════════════ -->
+<main id="workspace" role="main">
+
+  <!-- Neural Visualizer (primary canvas area) -->
+  <section id="neural-visualizer" class="neural-visualizer" role="application" aria-label="Neural Network Visualizer">
+    <canvas id="viz-canvas" aria-label="Neural network visualization canvas"></canvas>
+    <div id="viz-tooltip" class="viz-tooltip" role="tooltip" aria-hidden="true"></div>
+
+    <!-- Neuron detail modal (Task 3.2 / 3.3) -->
+    <div id="neuron-modal" class="neuron-modal" role="dialog" aria-modal="true"
+         aria-labelledby="neuron-modal-title" aria-hidden="true">
+      <div class="neuron-modal-content">
+        <button id="neuron-modal-close" class="modal-close-btn" aria-label="Close neuron details">&#10005;</button>
+        <h2 id="neuron-modal-title" class="modal-title">NEURON DETAILS</h2>
+        <dl class="neuron-details">
+          <dt>Layer</dt>      <dd id="nd-layer">—</dd>
+          <dt>Index</dt>      <dd id="nd-index">—</dd>
+          <dt>Activation</dt> <dd id="nd-activation">—</dd>
+          <dt>Name</dt>
+          <dd>
+            <input id="nd-name-input" class="nd-name-input" type="text"
+                   placeholder="Assign a name…" aria-label="Custom neuron name" maxlength="40">
+          </dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Training config modal -->
+    <div id="training-modal" class="training-modal" role="dialog" aria-modal="true"
+         aria-labelledby="training-modal-title" aria-hidden="true">
+      <div class="training-modal-content">
+        <button id="training-modal-close" class="modal-close-btn" aria-label="Close training dialog">&#10005;</button>
+        <h2 id="training-modal-title" class="modal-title">CONFIGURE TRAINING</h2>
+        <div class="training-form">
+          <label for="train-duration">Duration (min)</label>
+          <div class="slider-wrap">
+            <input id="train-duration" type="range" min="1" max="60" value="5">
+            <output id="train-duration-val" for="train-duration">5 min</output>
+          </div>
+          <label for="train-lr">Learning Rate</label>
+          <input id="train-lr" type="number" min="0.001" max="0.1" step="0.001" value="0.01">
+          <label for="train-batch">Batch Size</label>
+          <input id="train-batch" type="number" value="10" readonly aria-readonly="true">
+          <label for="train-instances">Instances</label>
+          <div class="slider-wrap">
+            <input id="train-instances" type="range" min="1" max="10" value="1">
+            <output id="train-instances-val" for="train-instances">1</output>
+          </div>
+        </div>
+        <div class="training-modal-actions">
+          <button id="btn-training-start" class="toolbar-btn btn-primary">&#9654; START</button>
+          <button id="btn-training-cancel" class="toolbar-btn">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── SIDE PANELS ─────────────────────────────────── -->
+
+  <!-- Log Terminal Panel -->
+  <aside id="panel-log" class="side-panel panel-log" aria-label="Log Terminal">
+    <div class="panel-header" data-drag-handle="panel-log">
+      <div class="panel-header-left">
+        <span class="panel-title">LOG TERMINAL</span>
+      </div>
+      <button class="panel-close-btn" data-panel="log" aria-label="Close Log Terminal">&#10005;</button>
+    </div>
+    <div class="log-progress-wrap" id="log-progress-wrap">
+      <div class="log-progress-bar" id="log-progress-bar"></div>
+    </div>
+    <div id="log-output" class="log-output" role="log" aria-live="polite" aria-label="Command output log"></div>
+    <div class="log-input-bar">
+      <span class="log-prompt" aria-hidden="true">root@kronos:~$</span>
+      <input id="log-input" class="log-input" type="text"
+             placeholder="/train 5 · /test 100 · /predict img.png · /help"
+             autocomplete="off" spellcheck="false" aria-label="Command input">
+      <button id="btn-exec" class="toolbar-btn btn-primary" aria-label="Execute command">EXEC &#9654;</button>
+    </div>
+    <div class="log-quick-cmds" role="group" aria-label="Quick commands">
+      <button class="quick-btn" data-cmd="/train 5">/train 5</button>
+      <button class="quick-btn" data-cmd="/train 30">/train 30</button>
+      <button class="quick-btn" data-cmd="/test 100">/test 100</button>
+      <button class="quick-btn" data-cmd="/help">/help</button>
+      <button class="quick-btn" data-cmd="/clear">/clear</button>
+    </div>
+  </aside>
+
+  <!-- Metrics Panel -->
+  <aside id="panel-metrics" class="side-panel panel-metrics" aria-label="Metrics Panel">
+    <div class="panel-header" data-drag-handle="panel-metrics">
+      <div class="panel-header-left">
+        <span class="panel-title">METRICS</span>
+      </div>
+      <button class="panel-close-btn" data-panel="metrics" aria-label="Close Metrics Panel">&#10005;</button>
+    </div>
+    <div class="metrics-grid" role="list" aria-label="Training metrics">
+      <div class="metric-card" role="listitem">
+        <span class="metric-label">STEPS</span>
+        <span id="metric-steps" class="metric-value metric-green" aria-live="polite">0</span>
+      </div>
+      <div class="metric-card" role="listitem">
+        <span class="metric-label">ACCURACY</span>
+        <span id="metric-accuracy" class="metric-value metric-cyan" aria-live="polite">—</span>
+      </div>
+      <div class="metric-card" role="listitem">
+        <span class="metric-label">PREDICTION</span>
+        <span id="metric-prediction" class="metric-value metric-amber" aria-live="polite">—</span>
+      </div>
+      <div class="metric-card" role="listitem">
+        <span class="metric-label">CONFIDENCE</span>
+        <span id="metric-confidence" class="metric-value metric-purple" aria-live="polite">—</span>
+      </div>
+      <div class="metric-card metric-card-wide" role="listitem">
+        <span class="metric-label">COST (MSE)</span>
+        <span id="metric-cost" class="metric-value metric-amber" aria-live="polite">—</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Drawing Window Panel -->
+  <aside id="panel-drawing" class="side-panel panel-drawing" aria-label="Drawing Window">
+    <div class="panel-header" data-drag-handle="panel-drawing">
+      <div class="panel-header-left">
+        <span class="panel-title">DRAW A DIGIT</span>
+      </div>
+      <button class="panel-close-btn" data-panel="drawing" aria-label="Close Drawing Window">&#10005;</button>
+    </div>
+    <div class="drawing-area">
+      <canvas id="drawing-canvas" class="drawing-canvas" width="280" height="280"
+              aria-label="Drawing canvas — draw a digit here"></canvas>
+    </div>
+    <div class="drawing-actions" role="group" aria-label="Drawing controls">
+      <button id="btn-predict-drawing" class="toolbar-btn btn-primary">&#9654; PREDICT</button>
+      <button id="btn-clear-drawing" class="toolbar-btn">&#9003; CLEAR</button>
+    </div>
+    <div id="drawing-result" class="drawing-result" aria-live="polite" aria-label="Prediction result">
+      <span class="drawing-result-label">RESULT</span>
+      <span id="drawing-digit" class="drawing-digit">—</span>
+      <span id="drawing-confidence" class="drawing-confidence">—</span>
+    </div>
+    <!-- Correction row: shown when prediction is available -->
+    <div id="correction-row" class="correction-row" role="group" aria-label="Correct the prediction">
+      <span class="correction-label">CORRECT&nbsp;→</span>
+      <button class="digit-btn" data-digit="0" aria-label="Correct to 0">0</button>
+      <button class="digit-btn" data-digit="1" aria-label="Correct to 1">1</button>
+      <button class="digit-btn" data-digit="2" aria-label="Correct to 2">2</button>
+      <button class="digit-btn" data-digit="3" aria-label="Correct to 3">3</button>
+      <button class="digit-btn" data-digit="4" aria-label="Correct to 4">4</button>
+      <button class="digit-btn" data-digit="5" aria-label="Correct to 5">5</button>
+      <button class="digit-btn" data-digit="6" aria-label="Correct to 6">6</button>
+      <button class="digit-btn" data-digit="7" aria-label="Correct to 7">7</button>
+      <button class="digit-btn" data-digit="8" aria-label="Correct to 8">8</button>
+      <button class="digit-btn" data-digit="9" aria-label="Correct to 9">9</button>
+    </div>
+  </aside>
+
+  <!-- Current Image Panel -->
+  <aside id="panel-image" class="side-panel panel-image" aria-label="Current Image">
+    <div class="panel-header" data-drag-handle="panel-image">
+      <div class="panel-header-left">
+        <span class="panel-title">CURRENT IMAGE</span>
+      </div>
+      <button class="panel-close-btn" data-panel="image" aria-label="Close Current Image Panel">&#10005;</button>
+    </div>
+    <div class="image-display-wrap">
+      <canvas id="current-img-canvas" width="140" height="140"
+              aria-label="Current image being processed by the network"></canvas>
+      <div class="img-meta" role="list" aria-label="Image metadata">
+        <span class="img-meta-key">Mode</span>
+        <span id="img-mode-badge" class="img-mode-badge img-mode-idle" aria-live="polite">IDLE</span>
+        <span class="img-meta-key">Label</span>
+        <span id="img-label" class="img-meta-val" aria-live="polite">—</span>
+        <span class="img-meta-key">Predicted</span>
+        <span id="img-predicted" class="img-meta-val" aria-live="polite">—</span>
+        <span class="img-meta-key">Result</span>
+        <span id="img-result" class="img-meta-val" aria-live="polite">—</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Layer Info Panel -->
+  <aside id="panel-layers" class="side-panel panel-layers" aria-label="Layer Information">
+    <div class="panel-header" data-drag-handle="panel-layers">
+      <div class="panel-header-left">
+        <span class="panel-title">LAYERS</span>
+      </div>
+      <button class="panel-close-btn" data-panel="layers" aria-label="Close Layer Info Panel">&#10005;</button>
+    </div>
+    <div id="layers-list" class="layers-list" role="list" aria-label="Network layers"></div>
+  </aside>
+
+</main>
+<script>
+// ═══════════════════════════════════════════════════════════
+// kronos.io — Neural Network Dashboard
+// Tasks 2.1–3.6: Canvas rendering + interactive features
+// ═══════════════════════════════════════════════════════════
+
+'use strict';
+
+// ── DOM references ──────────────────────────────────────────
+const vizCanvas   = document.getElementById('viz-canvas');
+const vizCtx      = vizCanvas.getContext('2d');
+const vizTooltip  = document.getElementById('viz-tooltip');
+const neuronModal = document.getElementById('neuron-modal');
+const logOutput   = document.getElementById('log-output');
+const logInput    = document.getElementById('log-input');
+const statusDot   = document.getElementById('status-dot');
+const statusText  = document.getElementById('status-text');
+const trainProgressWrap = document.getElementById('training-progress-wrap');
+const trainProgressBar  = document.getElementById('training-progress-bar');
+const logProgressWrap   = document.getElementById('log-progress-wrap');
+const logProgressBar    = document.getElementById('log-progress-bar');
+
+// ── Application state (Task 2.1) ────────────────────────────
+const state = {
+  neurons:        [],           // [layer][neuron_index] = activation_value
+  architecture:   [],           // [layer] = neuron_count
+  neuronPositions: new Map(),   // "layer:index" → {x, y}
+  neuronNames:     new Map(),   // "layer:index" → custom_name
+  expandedArrays:  new Set(),   // set of layer indices that are expanded
+  selectedNeuron:  null,        // {layer, index} | null
+  hoveredNeuron:   null,        // {layer, index} | null
+  isDragging:      false,
+  dragTarget:      null,        // {layer, index} | null
+  weightCache:     new Map(),   // layer → weight data
+  // UI state
+  busy:            false,
+  stepCount:       0,
+  cmdHistory:      [],
+  histIdx:         -1,
+  activePanels:    new Set(),
+  lastSession:     null,
+  // Canvas pan/zoom state
+  panX:            0,
+  panY:            0,
+  zoom:            1,
+  isPanning:       false,
+  panStartX:       0,
+  panStartY:       0,
+  // Training control
+  trainingAbortController: null,
+};
+
+// Hit areas for mouse interaction
+let hitAreas = []; // [{type:'point'|'array', layer, index, x, y, r, x1,y1,x2,y2}, ...]
+
+// ── Utility helpers ─────────────────────────────────────────
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function ts() { return new Date().toTimeString().slice(0,8); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+/**
+ * Clamp pan so the network content never fully leaves the viewport.
+ * Ensures at least 20% of the canvas width/height remains visible.
+ */
+function clampPanToContent() {
+  const W = vizCanvas.width  / devicePixelRatio;
+  const H = vizCanvas.height / devicePixelRatio;
+  // Content width/height in screen space
+  const contentW = W * state.zoom;
+  const contentH = H * state.zoom;
+  const margin = 80; // px — minimum visible strip
+  state.panX = clamp(state.panX, -(contentW - margin), W - margin);
+  state.panY = clamp(state.panY, -(contentH - margin), H - margin);
+}
+
+// ── Status indicator ────────────────────────────────────────
+function setStatus(s) {
+  statusDot.className = 'status-dot' + (s === 'busy' ? ' busy' : s === 'error' ? ' error' : '');
+  statusText.textContent = s === 'busy' ? 'PROCESSING' : s === 'error' ? 'ERROR' : 'IDLE';
+}
+
+// ── Progress bars ───────────────────────────────────────────
+function setProgress(pct) {
+  const progressText = document.getElementById('training-progress-text');
+  if (pct === null) {
+    trainProgressWrap.classList.remove('visible');
+    logProgressWrap.classList.remove('visible');
+    trainProgressBar.style.width = '0%';
+    logProgressBar.style.width   = '0%';
+    if (progressText) progressText.textContent = '';
+  } else {
+    trainProgressWrap.classList.add('visible');
+    logProgressWrap.classList.add('visible');
+    trainProgressBar.style.width = pct + '%';
+    logProgressBar.style.width   = pct + '%';
+    trainProgressBar.setAttribute('aria-valuenow', pct);
+    if (progressText) progressText.textContent = pct + '%';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 2.1 — Canvas resize + renderNetwork() loop
+// ═══════════════════════════════════════════════════════════
+
+function resizeCanvas() {
+  const rect = vizCanvas.parentElement.getBoundingClientRect();
+  vizCanvas.width  = rect.width  * devicePixelRatio;
+  vizCanvas.height = rect.height * devicePixelRatio;
+  vizCanvas.style.width  = rect.width  + 'px';
+  vizCanvas.style.height = rect.height + 'px';
+  renderNetwork();
+}
+
+const vizResizeObserver = new ResizeObserver(() => resizeCanvas());
+vizResizeObserver.observe(vizCanvas.parentElement);
+
+/**
+ * Main rendering loop — clears canvas and dispatches to layer renderers.
+ * Task 2.1
+ */
+function renderNetwork() {
+  const W = vizCanvas.width  / devicePixelRatio;
+  const H = vizCanvas.height / devicePixelRatio;
+  
+  vizCtx.save();
+  vizCtx.scale(devicePixelRatio, devicePixelRatio);
+  vizCtx.clearRect(0, 0, W, H);
+
+  // ── Draw shapez-style tile background ──────────────────
+  drawTileBackground(W, H);
+  
+  // Apply pan and zoom transformations
+  vizCtx.translate(state.panX, state.panY);
+  vizCtx.scale(state.zoom, state.zoom);
+  
+  hitAreas = [];
+
+  if (!state.architecture.length) {
+    drawEmptyState(W, H);
+    vizCtx.restore();
+    return;
+  }
+
+  const PAD_X = 60;
+  const PAD_Y = 48;
+  const nLayers = state.architecture.length;
+  const colW = (W - PAD_X * 2) / nLayers;
+
+  // Layer column centers
+  const colX = Array.from({length: nLayers}, (_, i) => PAD_X + i * colW + colW / 2);
+
+  // Draw connections first (behind neurons)
+  for (let li = 0; li < nLayers - 1; li++) {
+    renderConnections(li, li + 1, colX[li], colX[li + 1], PAD_Y, H - PAD_Y);
+  }
+
+  // Draw neurons
+  for (let li = 0; li < nLayers; li++) {
+    const n = state.architecture[li];
+    const activations = state.neurons[li] || [];
+    const cx = colX[li];
+
+    // Layer label
+    const labels = ['INPUT', 'HIDDEN 1', 'HIDDEN 2', 'OUTPUT'];
+    const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+    vizCtx.fillStyle = li === nLayers - 1
+      ? (isDark ? '#26c6da' : '#00838f')
+      : (isDark ? '#6a7a8a' : '#8a9ab0');
+    vizCtx.font = 'bold 9px "JetBrains Mono"';
+    vizCtx.textAlign = 'center';
+    vizCtx.fillText(labels[li] || `L${li}`, cx, PAD_Y - 22);
+    vizCtx.fillStyle = isDark ? '#4a5a6a' : '#a0b0c0';
+    vizCtx.font = '8px "JetBrains Mono"';
+    vizCtx.fillText(n + ' neurons', cx, H - PAD_Y + 20);
+
+    if (n <= 64) {
+      // Neuron Points - render individually up to 64 neurons
+      const spacing = n > 1 ? (H - PAD_Y * 2) / (n - 1) : 0;
+      const startY  = n === 1 ? (H / 2) : PAD_Y;
+      for (let idx = 0; idx < n; idx++) {
+        const x = cx;
+        const y = n === 1 ? startY : startY + idx * spacing;
+        renderNeuronPoint(li, idx, x, y, activations[idx] || 0);
+      }
+    } else if (state.expandedArrays.has(li)) {
+      // Expanded array — show individual neurons
+      renderExpandedArray(li, cx, PAD_Y, H - PAD_Y, activations);
+    } else {
+      // Neuron Array (compact)
+      renderNeuronArray(li, cx, PAD_Y, H - PAD_Y, activations);
+    }
+  }
+  
+  vizCtx.restore();
+}
+
+/**
+ * Draw a shapez.io-inspired tile background on the canvas.
+ * The tile grid is fixed to the screen — it does NOT scroll with pan/zoom.
+ * This avoids the "tiles moving weirdly" bug caused by mixing screen-space
+ * drawing with world-space pan offsets.
+ */
+function drawTileBackground(W, H) {
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  const TILE = 32;
+
+  // The tile offset is derived purely from pan position so the grid appears
+  // to scroll smoothly, but we draw it in screen space (before any transform).
+  const offX = ((state.panX % TILE) + TILE) % TILE;
+  const offY = ((state.panY % TILE) + TILE) % TILE;
+
+  const col1 = isDark ? '#1e2126' : '#e4eaf0';
+  const col2 = isDark ? '#22252a' : '#edf1f6';
+  const lineCol = isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.04)';
+  const dotCol  = isDark ? 'rgba(255,255,255,0.07)'  : 'rgba(0,0,0,0.10)';
+  const majorLineCol = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)';
+
+  // Save context state — we draw the background in pure screen space
+  // so it is never affected by the pan/zoom transform applied later.
+  vizCtx.save();
+  // Reset any transform that may have been applied (draw before translate/scale)
+  vizCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+
+  // Checkerboard tiles — use integer tile indices for stable coloring
+  for (let tx = offX - TILE; tx < W + TILE; tx += TILE) {
+    for (let ty = offY - TILE; ty < H + TILE; ty += TILE) {
+      // Stable tile index regardless of pan direction
+      const tileCol = (Math.round((tx - offX) / TILE) + Math.round((ty - offY) / TILE)) % 2 === 0 ? col1 : col2;
+      vizCtx.fillStyle = tileCol;
+      vizCtx.fillRect(tx, ty, TILE, TILE);
+    }
+  }
+
+  // Minor grid lines
+  vizCtx.strokeStyle = lineCol;
+  vizCtx.lineWidth = 1;
+  for (let tx = offX - TILE; tx < W + TILE; tx += TILE) {
+    vizCtx.beginPath(); vizCtx.moveTo(tx, 0); vizCtx.lineTo(tx, H); vizCtx.stroke();
+  }
+  for (let ty = offY - TILE; ty < H + TILE; ty += TILE) {
+    vizCtx.beginPath(); vizCtx.moveTo(0, ty); vizCtx.lineTo(W, ty); vizCtx.stroke();
+  }
+
+  // Major grid lines every 4 tiles
+  const MAJOR = TILE * 4;
+  const majOffX = ((state.panX % MAJOR) + MAJOR) % MAJOR;
+  const majOffY = ((state.panY % MAJOR) + MAJOR) % MAJOR;
+  vizCtx.strokeStyle = majorLineCol;
+  vizCtx.lineWidth = 1;
+  for (let tx = majOffX - MAJOR; tx < W + MAJOR; tx += MAJOR) {
+    vizCtx.beginPath(); vizCtx.moveTo(tx, 0); vizCtx.lineTo(tx, H); vizCtx.stroke();
+  }
+  for (let ty = majOffY - MAJOR; ty < H + MAJOR; ty += MAJOR) {
+    vizCtx.beginPath(); vizCtx.moveTo(0, ty); vizCtx.lineTo(W, ty); vizCtx.stroke();
+  }
+
+  // Dots at tile intersections
+  vizCtx.fillStyle = dotCol;
+  for (let tx = offX - TILE; tx < W + TILE; tx += TILE) {
+    for (let ty = offY - TILE; ty < H + TILE; ty += TILE) {
+      vizCtx.beginPath();
+      vizCtx.arc(tx, ty, 1.5, 0, Math.PI * 2);
+      vizCtx.fill();
+    }
+  }
+
+  vizCtx.restore();
+}
+
+function drawEmptyState(W, H) {
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  // Help text using theme-aware colors
+  vizCtx.fillStyle = isDark ? '#4a5a6a' : '#8a9ab0';
+  vizCtx.font = '12px "JetBrains Mono"';
+  vizCtx.textAlign = 'center';
+  vizCtx.fillText('Run a command to see neuron activations', W / 2, H / 2 - 10);
+  vizCtx.fillStyle = isDark ? '#3a4a5a' : '#a0b0c0';
+  vizCtx.font = '10px "JetBrains Mono"';
+  vizCtx.fillText('kronos.io · 784→64→32→10', W / 2, H / 2 + 14);
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 2.2 — Neuron Point rendering (≤50 neurons)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Render a single neuron as a circle with grayscale fill.
+ * 0.0 = dark gray, 1.0 = white.
+ * Task 2.2 — Requirements 1.2, 2.1, 2.2, 2.3
+ */
+function renderNeuronPoint(layer, index, x, y, activation) {
+  // Check for custom position (drag-and-drop)
+  const key = `${layer}:${index}`;
+  const custom = state.neuronPositions.get(key);
+  if (custom) { x = custom.x; y = custom.y; }
+
+  const act = clamp(activation, 0, 1);
+  const radius = 10; // Increased from 8 to 10
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+
+  // Grayscale: 0.0 → dark, 1.0 → white
+  const brightness = Math.round(lerp(isDark ? 40 : 160, 255, act));
+  const fillColor  = `rgb(${brightness},${brightness},${brightness})`;
+
+  // Glow for highly activated neurons
+  if (act > 0.5) {
+    vizCtx.shadowColor = isDark
+      ? `rgba(255,255,255,${(act - 0.5) * 0.7})`
+      : `rgba(0,0,0,${(act - 0.5) * 0.3})`;
+    vizCtx.shadowBlur  = 14 * act;
+  }
+
+  // Selected highlight ring
+  const isSelected = state.selectedNeuron &&
+    state.selectedNeuron.layer === layer &&
+    state.selectedNeuron.index === index;
+
+  if (isSelected) {
+    vizCtx.beginPath();
+    vizCtx.arc(x, y, radius + 5, 0, Math.PI * 2);
+    vizCtx.strokeStyle = isDark ? '#26c6da' : '#00838f';
+    vizCtx.lineWidth   = 2;
+    vizCtx.stroke();
+  }
+
+  // Hovered highlight
+  const isHovered = state.hoveredNeuron &&
+    state.hoveredNeuron.layer === layer &&
+    state.hoveredNeuron.index === index;
+
+  if (isHovered && !isSelected) {
+    vizCtx.beginPath();
+    vizCtx.arc(x, y, radius + 4, 0, Math.PI * 2);
+    vizCtx.strokeStyle = isDark ? 'rgba(38,198,218,0.5)' : 'rgba(0,131,143,0.5)';
+    vizCtx.lineWidth   = 1.5;
+    vizCtx.stroke();
+  }
+
+  // Main circle with border
+  vizCtx.beginPath();
+  vizCtx.arc(x, y, radius, 0, Math.PI * 2);
+  vizCtx.fillStyle = fillColor;
+  vizCtx.fill();
+
+  // White outline (always visible)
+  vizCtx.beginPath();
+  vizCtx.arc(x, y, radius, 0, Math.PI * 2);
+  vizCtx.strokeStyle = isDark
+    ? `rgba(255,255,255,${0.3 + act * 0.4})`
+    : `rgba(255,255,255,${0.5 + act * 0.3})`;
+  vizCtx.lineWidth = 1.5;
+  vizCtx.stroke();
+
+  // Outer glow ring for highly activated neurons
+  if (act > 0.8) {
+    vizCtx.beginPath();
+    vizCtx.arc(x, y, radius + 6, 0, Math.PI * 2);
+    vizCtx.strokeStyle = isDark
+      ? `rgba(76,175,80,${(act - 0.8) * 0.7})`
+      : `rgba(46,125,50,${(act - 0.8) * 0.5})`;
+    vizCtx.lineWidth   = 1.5;
+    vizCtx.stroke();
+  }
+
+  // Reset shadow
+  vizCtx.shadowColor = 'transparent';
+  vizCtx.shadowBlur  = 0;
+
+  // Custom name label
+  const name = state.neuronNames.get(key);
+  if (name) {
+    vizCtx.fillStyle = isDark ? '#26c6da' : '#00838f';
+    vizCtx.font = '8px "JetBrains Mono"';
+    vizCtx.textAlign = 'center';
+    vizCtx.fillText(name.slice(0, 8), x, y - radius - 4);
+  }
+
+  // Register hit area
+  hitAreas.push({ type: 'point', layer, index, x, y, r: radius + 5 });
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 2.3 — Neuron Array rendering (>50 neurons)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Render a large layer as a compact vertical digit string.
+ * Format: {0\n1\n2\n...} where each digit maps activation to 0-9.
+ * Task 2.3 — Requirements 1.3, 3.1
+ */
+function renderNeuronArray(layer, cx, topY, bottomY, activations) {
+  const n = activations.length || state.architecture[layer];
+  const key = `${layer}:array`;
+
+  // Check for custom position (drag-and-drop) — apply both x and y offset
+  const custom = state.neuronPositions.get(key);
+  if (custom) {
+    const dy = custom.y - (topY + (bottomY - topY) / 2); // offset from original center
+    cx = custom.x;
+    topY = topY + dy;
+    bottomY = bottomY + dy;
+  }
+
+  // Map each activation to a digit 0-9
+  const digits = activations.map(a => Math.min(9, Math.floor(clamp(a, 0, 1) * 10)));
+
+  // Show first, second, third, ..., third to last, second to last, last
+  const displayIndices = [];
+  const numToShow = Math.min(7, n); // Show up to 7 representative neurons
+  
+  if (n <= 7) {
+    // Show all
+    for (let i = 0; i < n; i++) displayIndices.push(i);
+  } else {
+    // Show first 3 and last 3
+    displayIndices.push(0, 1, 2);
+    displayIndices.push(n - 3, n - 2, n - 1);
+  }
+
+  const lineH   = 13;
+  const totalH = (displayIndices.length + 2) * lineH + 24; // +2 for braces, +24 padding
+  const startY = topY + (bottomY - topY - totalH) / 2;
+
+  // Check if selected
+  const isSelected = state.selectedNeuron && state.selectedNeuron.layer === layer;
+
+  // Bounding box for hit detection
+  const boxW  = 28;
+  const boxX1 = cx - boxW / 2;
+  const boxY1 = startY;
+  const boxX2 = cx + boxW / 2;
+  const boxY2 = startY + totalH;
+
+  // Background
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  vizCtx.fillStyle = isSelected
+    ? (isDark ? 'rgba(38,198,218,0.08)' : 'rgba(0,131,143,0.08)')
+    : (isDark ? 'rgba(30,33,38,0.75)' : 'rgba(240,244,248,0.75)');
+  vizCtx.strokeStyle = isSelected
+    ? (isDark ? '#26c6da' : '#00838f')
+    : (isDark ? '#3a4a5a' : '#c8d4e0');
+  vizCtx.lineWidth = 1;
+  vizCtx.beginPath();
+  vizCtx.roundRect(boxX1 - 4, boxY1, boxW + 8, totalH, 3);
+  vizCtx.fill();
+  vizCtx.stroke();
+
+  // Opening brace
+  vizCtx.fillStyle = isSelected
+    ? (isDark ? '#26c6da' : '#00838f')
+    : (isDark ? '#6a7a8a' : '#8a9ab0');
+  vizCtx.font = `bold ${lineH}px "JetBrains Mono"`;
+  vizCtx.textAlign = 'center';
+  vizCtx.fillText('{', cx, startY + lineH);
+
+  // Draw representative neurons as circles
+  let yOffset = startY + lineH + lineH;
+  for (let i = 0; i < displayIndices.length; i++) {
+    const idx = displayIndices[i];
+    const act = clamp(activations[idx] || 0, 0, 1);
+    const brightness = Math.round(lerp(isDark ? 40 : 160, 255, act));
+    const fillColor = `rgb(${brightness},${brightness},${brightness})`;
+    
+    const circleR = 5;
+    vizCtx.beginPath();
+    vizCtx.arc(cx, yOffset, circleR, 0, Math.PI * 2);
+    vizCtx.fillStyle = fillColor;
+    vizCtx.fill();
+    
+    // Register hit area for each circle
+    hitAreas.push({ type: 'point', layer, index: idx, x: cx, y: yOffset, r: circleR + 3 });
+    
+    yOffset += lineH;
+    
+    // Add ellipsis between first 3 and last 3
+    if (n > 7 && i === 2) {
+      vizCtx.fillStyle = isDark ? '#6a7a8a' : '#8a9ab0';
+      vizCtx.font = `${lineH - 1}px "JetBrains Mono"`;
+      vizCtx.fillText('⋮', cx, yOffset);
+      yOffset += lineH;
+    }
+  }
+
+  // Closing brace
+  vizCtx.fillStyle = isSelected
+    ? (isDark ? '#26c6da' : '#00838f')
+    : (isDark ? '#6a7a8a' : '#8a9ab0');
+  vizCtx.font = `bold ${lineH}px "JetBrains Mono"`;
+  vizCtx.fillText('}', cx, yOffset);
+
+  // Custom name
+  const name = state.neuronNames.get(`${layer}:array`);
+  if (name) {
+    vizCtx.fillStyle = isDark ? '#26c6da' : '#00838f';
+    vizCtx.font = '8px "JetBrains Mono"';
+    vizCtx.fillText(name.slice(0, 10), cx, boxY1 - 4);
+  }
+
+  // "expand" hint
+  vizCtx.fillStyle = isDark ? '#4a5a6a' : '#8a9ab0';
+  vizCtx.font = '8px "JetBrains Mono"';
+  const hintText = '[click text to expand]';
+  vizCtx.fillText(hintText, cx, boxY2 + 12);
+  
+  // Register hit area for the text (not the whole array)
+  const textWidth = vizCtx.measureText(hintText).width;
+  hitAreas.push({ 
+    type: 'array-text', 
+    layer, 
+    index: 0, 
+    x: cx, 
+    y: boxY2 + 12,
+    x1: cx - textWidth/2, 
+    y1: boxY2 + 4, 
+    x2: cx + textWidth/2, 
+    y2: boxY2 + 20 
+  });
+
+  // Register hit area for the whole array box for dragging
+  hitAreas.push({
+    type: 'array',
+    layer,
+    index: 0,
+    x: cx,
+    y: (boxY1 + boxY2) / 2,
+    x1: boxX1 - 4,
+    y1: boxY1,
+    x2: boxX2 + 4,
+    y2: boxY2
+  });
+}
+
+/**
+ * Render an expanded array — show individual neurons in multiple columns if needed.
+ * Task 3.6 + multi-column enhancement
+ */
+function renderExpandedArray(layer, cx, topY, bottomY, activations) {
+  const n = activations.length || state.architecture[layer];
+  const availH = bottomY - topY;
+  const nodeR  = 5;
+  // Increased vertical spacing so neurons don't overlap — diameter + gap
+  const vertSpacing = nodeR * 2 + 10;
+  const colSpacing = 36; // horizontal spacing between columns
+  const customPos = state.neuronPositions.get(`${layer}:array`);
+  if (customPos) {
+    const dy = customPos.y - (topY + availH / 2);
+    cx = customPos.x;
+    topY = topY + dy;
+    bottomY = bottomY + dy;
+  }
+  
+  // Calculate how many neurons fit in one column
+  const neuronsPerCol = Math.floor(availH / vertSpacing);
+  
+  // Calculate number of columns needed
+  const numCols = Math.ceil(n / neuronsPerCol);
+  
+  // Total width needed for all columns
+  const totalWidth = (numCols - 1) * colSpacing;
+  const startX = cx - totalWidth / 2;
+
+  // "collapse" hint - register text area for clicking
+  const isDark2 = document.documentElement.getAttribute('data-theme') !== 'light';
+  vizCtx.fillStyle = isDark2 ? '#4a5a6a' : '#8a9ab0';
+  vizCtx.font = '8px "JetBrains Mono"';
+  vizCtx.textAlign = 'center';
+  const collapseText = `[click to collapse · ${n} neurons in ${numCols} col${numCols > 1 ? 's' : ''}]`;
+  vizCtx.fillText(collapseText, cx, topY - 4);
+  
+  // Register hit area for the collapse text
+  const textWidth = vizCtx.measureText(collapseText).width;
+  hitAreas.push({ 
+    type: 'array-text', 
+    layer, 
+    index: 0, 
+    x: cx, 
+    y: topY - 4,
+    x1: cx - textWidth/2, 
+    y1: topY - 12, 
+    x2: cx + textWidth/2, 
+    y2: topY + 4 
+  });
+
+  // Render neurons in columns
+  for (let idx = 0; idx < n; idx++) {
+    const colIdx = Math.floor(idx / neuronsPerCol);
+    const rowIdx = idx % neuronsPerCol;
+    
+    const x = startX + colIdx * colSpacing;
+    const y = topY + rowIdx * vertSpacing + vertSpacing / 2;
+    
+    const act = clamp(activations[idx] || 0, 0, 1);
+    const brightness = Math.round(lerp(isDark2 ? 40 : 160, 255, act));
+    const fillColor  = `rgb(${brightness},${brightness},${brightness})`;
+
+    const isSelected = state.selectedNeuron &&
+      state.selectedNeuron.layer === layer &&
+      state.selectedNeuron.index === idx;
+
+    if (isSelected) {
+      vizCtx.beginPath();
+      vizCtx.arc(x, y, nodeR + 3, 0, Math.PI * 2);
+      vizCtx.strokeStyle = isDark2 ? '#26c6da' : '#00838f';
+      vizCtx.lineWidth = 1.5;
+      vizCtx.stroke();
+    }
+
+    vizCtx.beginPath();
+    vizCtx.arc(x, y, nodeR, 0, Math.PI * 2);
+    vizCtx.fillStyle = fillColor;
+    vizCtx.fill();
+
+    // White outline
+    vizCtx.beginPath();
+    vizCtx.arc(x, y, nodeR, 0, Math.PI * 2);
+    vizCtx.strokeStyle = isDark2
+      ? `rgba(255,255,255,${0.2 + act * 0.3})`
+      : `rgba(255,255,255,${0.4 + act * 0.2})`;
+    vizCtx.lineWidth = 1;
+    vizCtx.stroke();
+
+    // 'array-neuron' type — ignored by drag/select, only visual
+    hitAreas.push({ type: 'array-neuron', layer, index: idx, x, y, r: nodeR + 3 });
+  }
+
+  // Summary stats
+  if (activations.length) {
+    const min = Math.min(...activations).toFixed(3);
+    const max = Math.max(...activations).toFixed(3);
+    const avg = (activations.reduce((a,b)=>a+b,0)/activations.length).toFixed(3);
+    vizCtx.fillStyle = isDark2 ? '#4a5a6a' : '#8a9ab0';
+    vizCtx.font = '8px "JetBrains Mono"';
+    vizCtx.textAlign = 'center';
+    vizCtx.fillText(`min:${min} · max:${max} · avg:${avg}`, cx, bottomY + 12);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 2.4 — Connection line rendering
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Draw connection lines between two adjacent layers.
+ * Default opacity 0.05-0.1; highlighted when a neuron is selected.
+ * Weight-based coloring: gray (≈0), orange (negative), light blue (positive).
+ * Task 2.4 / 3.5 — Requirements 1.5, 4.2, 4.1, 4.3, 4.4, 4.5
+ */
+function renderConnections(fromLayer, toLayer, fromX, toX, topY, bottomY) {
+  const fromN = state.architecture[fromLayer];
+  const toN   = state.architecture[toLayer];
+  if (!fromN || !toN) return;
+
+  // Determine if either layer is a large array (not expanded)
+  const fromIsArray = fromN > 64 && !state.expandedArrays.has(fromLayer);
+  const toIsArray   = toN   > 64 && !state.expandedArrays.has(toLayer);
+
+  // Get positions for from-layer neurons
+  const fromPositions = getNeuronPositions(fromLayer, fromX, topY, bottomY, fromIsArray);
+  const toPositions   = getNeuronPositions(toLayer,   toX,  topY, bottomY, toIsArray);
+
+  // Check if we have weight data for highlighting
+  const weights = state.weightCache.get(toLayer); // weights[toLayer][toNeuron][fromNeuron]
+  const hasWeights = weights && weights.length > 0;
+
+  // Determine selected neuron context
+  const sel = state.selectedNeuron;
+  const selIsFrom = sel && sel.layer === fromLayer;
+  const selIsTo   = sel && sel.layer === toLayer;
+  const isHighlighted = selIsFrom || selIsTo;
+
+  vizCtx.save();
+
+  for (let fi = 0; fi < fromPositions.length; fi++) {
+    for (let ti = 0; ti < toPositions.length; ti++) {
+      const fp = fromPositions[fi];
+      const tp = toPositions[ti];
+
+      // Determine if this specific connection is highlighted
+      const connHighlighted = isHighlighted && (
+        (selIsFrom && sel.index === fp.index) ||
+        (selIsTo   && sel.index === tp.index)
+      );
+
+      let opacity, color, lw;
+
+      if (hasWeights) {
+        // Always show weight-based coloring when weights are available
+        const w = getWeight(weights, tp.index, fp.index);
+        const absW = Math.abs(w);
+        
+        // Base opacity and line width
+        const baseOpacity = connHighlighted ? 0.85 : 0.55;
+        opacity = Math.min(Math.max(absW * baseOpacity, 0.12), connHighlighted ? 0.95 : 0.75);
+
+        if (absW < 0.05) {
+          color = `rgba(128,128,128,${opacity})`;
+        } else if (w < 0) {
+          color = `rgba(255,140,0,${opacity})`;
+        } else {
+          color = `rgba(135,206,235,${opacity})`;
+        }
+
+        // Line width based on weight magnitude
+        if (connHighlighted) {
+          if (absW < 0.3)       lw = 1.2;
+          else if (absW < 0.7)  lw = 1.8;
+          else                  lw = 2.4;
+        } else {
+          if (absW < 0.3)       lw = 0.6;
+          else if (absW < 0.7)  lw = 1.0;
+          else                  lw = 1.5;
+        }
+
+        vizCtx.beginPath();
+        vizCtx.moveTo(fp.x, fp.y);
+        vizCtx.lineTo(tp.x, tp.y);
+        vizCtx.strokeStyle = color;
+        vizCtx.lineWidth   = lw;
+        vizCtx.stroke();
+      } else if (connHighlighted) {
+        // Highlighted but no weights
+        opacity = 0.5;
+        color   = `rgba(0,229,255,${opacity})`;
+
+        vizCtx.beginPath();
+        vizCtx.moveTo(fp.x, fp.y);
+        vizCtx.lineTo(tp.x, tp.y);
+        vizCtx.strokeStyle = color;
+        vizCtx.lineWidth   = 0.8;
+        vizCtx.stroke();
+      } else {
+        // Default gray connections
+        opacity = 0.35;
+        color   = `rgba(100,120,100,${opacity})`;
+
+        vizCtx.beginPath();
+        vizCtx.moveTo(fp.x, fp.y);
+        vizCtx.lineTo(tp.x, tp.y);
+        vizCtx.strokeStyle = color;
+        vizCtx.lineWidth   = 0.7;
+        vizCtx.stroke();
+      }
+    }
+  }
+
+  vizCtx.restore();
+}
+
+/**
+ * Get representative positions for neurons in a layer.
+ * For arrays, returns a single center point.
+ * For point layers, returns all neuron positions.
+ */
+function getNeuronPositions(layer, cx, topY, bottomY, isArray) {
+  const n = state.architecture[layer];
+  if (isArray) {
+    // Single representative point at center
+    return [{ index: 0, x: cx, y: (topY + bottomY) / 2 }];
+  }
+
+  // For expanded arrays, compute positions matching renderExpandedArray exactly
+  if (state.expandedArrays.has(layer) && n > 64) {
+    const nodeR = 5;
+    const vertSpacing = nodeR * 2 + 10;
+    const availH = bottomY - topY;
+    const neuronsPerCol = Math.floor(availH / vertSpacing);
+    const numCols = Math.ceil(n / neuronsPerCol);
+    const totalWidth = (numCols - 1) * 36;
+    const startX = cx - totalWidth / 2;
+
+    const customPos = state.neuronPositions.get(`${layer}:array`);
+    let adjCx = cx, adjTopY = topY;
+    if (customPos) {
+      const dy = customPos.y - (topY + availH / 2);
+      adjCx = customPos.x;
+      adjTopY = topY + dy;
+    }
+    const adjStartX = adjCx - totalWidth / 2;
+
+    return Array.from({ length: n }, (_, idx) => {
+      const colIdx = Math.floor(idx / neuronsPerCol);
+      const rowIdx = idx % neuronsPerCol;
+      return {
+        index: idx,
+        x: adjStartX + colIdx * 36,
+        y: adjTopY + rowIdx * vertSpacing + vertSpacing / 2,
+      };
+    });
+  }
+
+  const spacing = n > 1 ? (bottomY - topY) / (n - 1) : 0;
+  const startY  = n === 1 ? (topY + bottomY) / 2 : topY;
+
+  return Array.from({ length: n }, (_, idx) => {
+    const key    = `${layer}:${idx}`;
+    const custom = state.neuronPositions.get(key);
+    return {
+      index: idx,
+      x: custom ? custom.x : cx,
+      y: custom ? custom.y : (n === 1 ? startY : startY + idx * spacing),
+    };
+  });
+}
+
+/**
+ * Safely retrieve a weight value from the weight matrix.
+ */
+function getWeight(weights, toIdx, fromIdx) {
+  if (!weights || !weights[toIdx]) return 0;
+  return weights[toIdx][fromIdx] || 0;
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 2.5 — /snapshot integration
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Fetch current neuron activations from /snapshot and re-render.
+ * Task 2.5 — Requirements 1.4, 11.3
+ */
+async function refreshViz() {
+  try {
+    const res = await fetch('/snapshot');
+    if (!res.ok) return;
+    const data = await res.json();
+    state.neurons       = data.neurons       || [];
+    state.architecture  = data.architecture  || [];
+    renderNetwork();
+    if (state.activePanels.has('layers')) renderLayersPanel();
+  } catch (_) {
+    // Silently ignore network errors during viz refresh
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 14.2 / 16.1 — Viz polling during training
+// Uses requestAnimationFrame for the render loop (60 FPS target)
+// and debounces /snapshot fetches to max 10 req/sec (100ms min interval).
+// ═══════════════════════════════════════════════════════════
+
+let _vizPollRafId    = null;   // requestAnimationFrame handle
+let _vizLastFetch    = 0;      // timestamp of last /snapshot fetch
+const VIZ_POLL_MS   = 100;    // minimum ms between fetches (10 req/sec max)
+
+/**
+ * Start polling /snapshot while training is active.
+ * Uses rAF for smooth 60 FPS rendering; fetches are debounced to ≤10/sec.
+ * Task 14.2, 16.1 — Requirements 1.4, 8.5, 1.5
+ */
+function startVizPolling() {
+  if (_vizPollRafId !== null) return; // already running
+
+  async function pollFrame(timestamp) {
+    if (!state.busy) {
+      // Training finished — do one final refresh and stop
+      await refreshViz();
+      _vizPollRafId = null;
+      return;
+    }
+
+    // Debounce: only fetch if enough time has passed
+    if (timestamp - _vizLastFetch >= VIZ_POLL_MS) {
+      _vizLastFetch = timestamp;
+      try {
+        const res = await fetch('/snapshot');
+        if (res.ok) {
+          const data = await res.json();
+          state.neurons      = data.neurons      || [];
+          state.architecture = data.architecture || [];
+        }
+      } catch (_) { /* ignore network errors during polling */ }
+    }
+
+    // Always render at rAF rate for smooth animation
+    renderNetwork();
+    if (state.activePanels.has('layers')) renderLayersPanel();
+
+    // Schedule next frame
+    _vizPollRafId = requestAnimationFrame(pollFrame);
+  }
+
+  _vizPollRafId = requestAnimationFrame(pollFrame);
+}
+
+/**
+ * Stop the viz polling loop.
+ * Task 14.2, 16.1 — Requirements 1.4, 8.5
+ */
+function stopVizPolling() {
+  if (_vizPollRafId !== null) {
+    cancelAnimationFrame(_vizPollRafId);
+    _vizPollRafId = null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 3.1 — Drag-and-drop for neurons
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Hit-test: find the neuron (or array) at canvas coordinates.
+ * Task 3.4 / 3.1 — Requirements 2.4, 3.2
+ */
+function getNeuronAtPosition(x, y) {
+  // Transform mouse coordinates by inverse of pan/zoom
+  const tx = (x - state.panX) / state.zoom;
+  const ty = (y - state.panY) / state.zoom;
+  
+  for (const h of hitAreas) {
+    if (h.type === 'point') {
+      if (Math.hypot(tx - h.x, ty - h.y) <= h.r) return h;
+    } else if (h.type === 'array-text' || h.type === 'array') {
+      if (tx >= h.x1 && tx <= h.x2 && ty >= h.y1 && ty <= h.y2) return h;
+    }
+    // 'array-neuron' is intentionally skipped — no interaction
+  }
+  return null;
+}
+
+let dragStartX = 0, dragStartY = 0;
+let dragOffsetX = 0, dragOffsetY = 0;
+
+/**
+ * Task 3.1 — handleMouseDown: detect neuron selection / drag start or canvas pan
+ */
+function handleMouseDown(x, y, e) {
+  const hit = getNeuronAtPosition(x, y);
+  
+  // Middle mouse button or Ctrl+click for panning
+  if (e.button === 1 || (e.button === 0 && e.ctrlKey)) {
+    state.isPanning = true;
+    state.panStartX = x - state.panX;
+    state.panStartY = y - state.panY;
+    vizCanvas.style.cursor = 'grabbing';
+    return;
+  }
+  
+  if (hit && (hit.type === 'point' || hit.type === 'array')) {
+    state.isDragging = true;
+    state.dragTarget = { layer: hit.layer, index: hit.index, type: hit.type };
+    dragStartX = x;
+    dragStartY = y;
+    const key    = hit.type === 'array' ? `${hit.layer}:array` : `${hit.layer}:${hit.index}`;
+    const custom = state.neuronPositions.get(key);
+    // Calculate offset in world space
+    const worldX = (x - state.panX) / state.zoom;
+    const worldY = (y - state.panY) / state.zoom;
+    const neuronWorldX = custom ? custom.x : hit.x;
+    const neuronWorldY = custom ? custom.y : hit.y;
+    dragOffsetX = (worldX - neuronWorldX) * state.zoom;
+    dragOffsetY = (worldY - neuronWorldY) * state.zoom;
+    vizCanvas.style.cursor = 'grabbing';
+  }
+}
+
+/**
+ * Task 3.1 — handleMouseMove: update drag position + hover state + panning
+ */
+function handleMouseMove(x, y) {
+  // Handle canvas panning
+  if (state.isPanning) {
+    state.panX = x - state.panStartX;
+    state.panY = y - state.panStartY;
+    clampPanToContent();
+    renderNetwork();
+    return;
+  }
+  
+  if (state.isDragging && state.dragTarget) {
+    const key = state.dragTarget.type === 'array'
+      ? `${state.dragTarget.layer}:array`
+      : `${state.dragTarget.layer}:${state.dragTarget.index}`;
+    // Convert screen coordinates to world coordinates (account for pan/zoom)
+    const worldX = (x - state.panX) / state.zoom;
+    const worldY = (y - state.panY) / state.zoom;
+    const offsetX = (dragOffsetX) / state.zoom;
+    const offsetY = (dragOffsetY) / state.zoom;
+    state.neuronPositions.set(key, { x: worldX - offsetX, y: worldY - offsetY });
+    renderNetwork();
+    return;
+  }
+
+  // Hover detection (Task 3.4)
+  const hit = getNeuronAtPosition(x, y);
+  const prev = state.hoveredNeuron;
+
+  if (hit) {
+    state.hoveredNeuron = { layer: hit.layer, index: hit.index };
+    vizCanvas.style.cursor = 'pointer';
+    showTooltip(hit, x, y);
+  } else {
+    state.hoveredNeuron = null;
+    vizCanvas.style.cursor = 'default';
+    hideTooltip();
+  }
+
+  // Only re-render if hover changed
+  if (JSON.stringify(prev) !== JSON.stringify(state.hoveredNeuron)) {
+    renderNetwork();
+  }
+}
+
+/**
+ * Task 3.1 — handleMouseUp: complete drag or trigger click
+ */
+function handleMouseUp(x, y) {
+  if (state.isPanning) {
+    state.isPanning = false;
+    vizCanvas.style.cursor = 'default';
+    return;
+  }
+  
+  if (state.isDragging) {
+    state.isDragging = false;
+    vizCanvas.style.cursor = 'pointer';
+    // If barely moved, treat as click
+    if (Math.hypot(x - dragStartX, y - dragStartY) < 5 && state.dragTarget) {
+      handleClick(state.dragTarget.layer, state.dragTarget.index);
+    }
+    state.dragTarget = null;
+    renderNetwork();
+    return;
+  }
+
+  // Click without drag
+  const hit = getNeuronAtPosition(x, y);
+  if (hit) {
+    if (hit.type === 'array-text') {
+      handleArrayClick(hit.layer);
+    } else {
+      handleClick(hit.layer, hit.index);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 3.2 — Click handlers for neuron details
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Show neuron detail modal for a Neuron_Point.
+ * Task 3.2 — Requirements 2.5, 12.1, 12.2, 12.3
+ */
+function handleClick(layer, index) {
+  state.selectedNeuron = { layer, index };
+
+  // Fetch weights for connection highlighting (Task 3.5)
+  fetchWeightsForLayer(layer);
+
+  // Populate modal
+  const activation = (state.neurons[layer] && state.neurons[layer][index]) || 0;
+  const key  = `${layer}:${index}`;
+  const name = state.neuronNames.get(key) || '';
+
+  document.getElementById('nd-layer').textContent      = layer;
+  document.getElementById('nd-index').textContent      = index;
+  document.getElementById('nd-activation').textContent = activation.toFixed(6);
+  document.getElementById('nd-name-input').value       = name;
+
+  // Store current key for save handler
+  document.getElementById('nd-name-input').dataset.key = key;
+
+  openModal('neuron-modal');
+  renderNetwork();
+}
+
+/**
+ * Handle click on a Neuron_Array text — toggle expansion or show stats.
+ * Task 3.6 — Requirements 3.3, 3.4, 12.6
+ */
+function handleArrayClick(layer) {
+  if (state.expandedArrays.has(layer)) {
+    // Collapse
+    state.expandedArrays.delete(layer);
+    state.selectedNeuron = null;
+  } else {
+    // Expand
+    state.expandedArrays.add(layer);
+    state.selectedNeuron = { layer, index: 0 };
+    fetchWeightsForLayer(layer);
+  }
+  renderNetwork();
+}
+
+/**
+ * Show summary statistics for a Neuron_Array in the modal.
+ * Task 3.6 — Requirement 12.6
+ */
+function showArrayStats(layer) {
+  const activations = state.neurons[layer] || [];
+  if (!activations.length) return;
+
+  const min = Math.min(...activations).toFixed(4);
+  const max = Math.max(...activations).toFixed(4);
+  const avg = (activations.reduce((a,b)=>a+b,0)/activations.length).toFixed(4);
+  const n   = activations.length;
+
+  document.getElementById('nd-layer').textContent      = layer;
+  document.getElementById('nd-index').textContent      = `0–${n-1} (array)`;
+  document.getElementById('nd-activation').textContent = `min:${min} max:${max} avg:${avg}`;
+  document.getElementById('nd-name-input').value       = state.neuronNames.get(`${layer}:array`) || '';
+  document.getElementById('nd-name-input').dataset.key = `${layer}:array`;
+
+  openModal('neuron-modal');
+}
+
+// ═══════════════════════════════════════════════════════════
+// LAYER INFO PANEL
+// ═══════════════════════════════════════════════════════════
+
+const LAYER_TYPES = ['Input', 'Hidden 1', 'Hidden 2', 'Output'];
+const LAYER_ACTIVATIONS = ['—', 'Leaky ReLU', 'Leaky ReLU', 'Sigmoid'];
+
+/**
+ * Render the layers panel with per-layer stats and expand/collapse buttons.
+ * Called on panel open and after each snapshot refresh.
+ */
+function renderLayersPanel() {
+  const container = document.getElementById('layers-list');
+  if (!container) return;
+  if (!state.architecture.length) {
+    container.innerHTML = '<div class="layer-card-empty">No network loaded yet.<br>Run a command to see layer info.</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+
+  state.architecture.forEach((neuronCount, li) => {
+    const activations = state.neurons[li] || [];
+    const isLarge = neuronCount > 64;
+    const isExpanded = state.expandedArrays.has(li);
+
+    // Compute stats
+    let minA = '—', maxA = '—', avgA = '—';
+    if (activations.length) {
+      minA = Math.min(...activations).toFixed(3);
+      maxA = Math.max(...activations).toFixed(3);
+      avgA = (activations.reduce((a, b) => a + b, 0) / activations.length).toFixed(3);
+    }
+
+    const card = document.createElement('div');
+    card.className = 'layer-card';
+    card.setAttribute('role', 'listitem');
+
+    const layerLabel = LAYER_TYPES[li] || `Layer ${li}`;
+    const actLabel   = LAYER_ACTIVATIONS[li] || '—';
+    const isLast     = li === state.architecture.length - 1;
+    const connCount  = li < state.architecture.length - 1
+      ? neuronCount * state.architecture[li + 1]
+      : 0;
+
+    card.innerHTML = `
+      <div class="layer-card-header">
+        <div class="layer-card-title">
+          <span class="layer-card-index">L${li}</span>
+          <span class="layer-card-name">${escHtml(layerLabel)}</span>
+        </div>
+        ${isLarge ? `<button class="layer-expand-btn ${isExpanded ? 'active' : ''}" data-layer="${li}" aria-label="${isExpanded ? 'Collapse' : 'Expand'} layer ${li}">
+          ${isExpanded ? '&#9660; COLLAPSE' : '&#9658; EXPAND'}
+        </button>` : ''}
+      </div>
+      <dl class="layer-card-stats">
+        <dt>Neurons</dt>      <dd>${neuronCount}</dd>
+        <dt>Activation</dt>   <dd>${actLabel}</dd>
+        <dt>Connections</dt>  <dd>${connCount > 0 ? connCount.toLocaleString() : '—'}</dd>
+        <dt>Min act.</dt>     <dd>${minA}</dd>
+        <dt>Max act.</dt>     <dd>${maxA}</dd>
+        <dt>Avg act.</dt>     <dd>${avgA}</dd>
+      </dl>
+    `;
+
+    container.appendChild(card);
+
+    // Wire up expand/collapse button
+    const expandBtn = card.querySelector('.layer-expand-btn');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        handleArrayClick(li);
+        renderLayersPanel(); // refresh panel state
+      });
+    }
+  });
+}
+
+// NOTE: renderLayersPanel is called directly from startVizPolling's poll loop
+// and from the layers toggle — no refreshViz override needed.
+
+/**
+ * Save custom name from modal input.
+ * Task 3.3 — Requirements 2.6, 3.5, 3.6, 12.4, 12.5
+ */
+function saveNeuronName() {
+  const input = document.getElementById('nd-name-input');
+  const key   = input.dataset.key;
+  const name  = input.value.trim();
+  if (!key) return;
+  if (name) {
+    state.neuronNames.set(key, name);
+  } else {
+    state.neuronNames.delete(key);
+  }
+  renderNetwork();
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 3.4 — Hover tooltips
+// ═══════════════════════════════════════════════════════════
+
+const LAYER_NAMES = ['Input', 'Hidden 1', 'Hidden 2', 'Output'];
+
+/**
+ * Show tooltip near cursor with neuron information.
+ * Task 3.4 — Requirements 2.5, 12.1
+ */
+function showTooltip(hit, mx, my) {
+  const layerName = LAYER_NAMES[hit.layer] || `Layer ${hit.layer}`;
+  let text;
+
+  if (hit.type === 'array-text') {
+    const activations = state.neurons[hit.layer] || [];
+    const n   = activations.length;
+    const min = n ? Math.min(...activations).toFixed(3) : '—';
+    const max = n ? Math.max(...activations).toFixed(3) : '—';
+    const avg = n ? (activations.reduce((a,b)=>a+b,0)/n).toFixed(3) : '—';
+    const name = state.neuronNames.get(`${hit.layer}:array`);
+    text = `${layerName} [array · ${n} neurons]` +
+           (name ? `\nName: ${name}` : '') +
+           `\nmin: ${min}  max: ${max}  avg: ${avg}` +
+           `\nClick text to expand/collapse`;
+  } else {
+    const act  = (state.neurons[hit.layer] && state.neurons[hit.layer][hit.index]) || 0;
+    const key  = `${hit.layer}:${hit.index}`;
+    const name = state.neuronNames.get(key);
+    text = `${layerName} · neuron ${hit.index}` +
+           (name ? `\nName: ${name}` : '') +
+           `\nActivation: ${act.toFixed(6)}`;
+  }
+
+  vizTooltip.textContent = text;
+  vizTooltip.style.display = 'block';
+  vizTooltip.setAttribute('aria-hidden', 'false');
+
+  // Position near cursor, avoid overflow
+  const canvasRect = vizCanvas.getBoundingClientRect();
+  const ttW = vizTooltip.offsetWidth  || 160;
+  const ttH = vizTooltip.offsetHeight || 60;
+  const W   = canvasRect.width;
+  const H   = canvasRect.height;
+
+  let tx = mx + 14;
+  let ty = my - 10;
+  if (tx + ttW > W - 8) tx = mx - ttW - 14;
+  if (ty + ttH > H - 8) ty = my - ttH - 10;
+  if (ty < 4) ty = 4;
+
+  vizTooltip.style.left = tx + 'px';
+  vizTooltip.style.top  = ty + 'px';
+}
+
+function hideTooltip() {
+  vizTooltip.style.display = 'none';
+  vizTooltip.setAttribute('aria-hidden', 'true');
+}
+
+// ═══════════════════════════════════════════════════════════
+// TASK 3.5 — Connection highlighting + weight fetching
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Fetch weight data for a layer and cache it.
+ * Task 3.5 — Requirements 4.1, 4.3, 4.4, 4.5
+ * Cache is limited to 10 layers to prevent unbounded growth (Task 16.2).
+ */
+async function fetchWeightsForLayer(layer) {
+  // Use next layer's weights (weights[toLayer][toNeuron][fromNeuron])
+  const targetLayer = layer + 1 < state.architecture.length ? layer + 1 : layer;
+  if (state.weightCache.has(targetLayer)) {
+    renderNetwork();
+    return;
+  }
+  try {
+    const res = await fetch(`/weights?layer=${targetLayer}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.ok && data.weights) {
+      // Enforce cache size limit — evict oldest entry if over 10 layers
+      if (state.weightCache.size >= 10) {
+        const firstKey = state.weightCache.keys().next().value;
+        state.weightCache.delete(firstKey);
+      }
+      state.weightCache.set(targetLayer, data.weights);
+      renderNetwork();
+    }
+  } catch (_) {}
+}
+
+// ═══════════════════════════════════════════════════════════
+// Canvas event listeners
+// ═══════════════════════════════════════════════════════════
+
+function getCanvasXY(e) {
+  const rect = vizCanvas.getBoundingClientRect();
+  const scaleX = vizCanvas.width  / devicePixelRatio / rect.width;
+  const scaleY = vizCanvas.height / devicePixelRatio / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top)  * scaleY,
+  };
+}
+
+vizCanvas.addEventListener('mousedown', e => {
+  const {x, y} = getCanvasXY(e);
+  handleMouseDown(x, y, e);
+});
+
+vizCanvas.addEventListener('mousemove', e => {
+  const {x, y} = getCanvasXY(e);
+  handleMouseMove(x, y);
+});
+
+vizCanvas.addEventListener('mouseup', e => {
+  const {x, y} = getCanvasXY(e);
+  handleMouseUp(x, y);
+});
+
+vizCanvas.addEventListener('mouseleave', () => {
+  if (state.isDragging) {
+    state.isDragging = false;
+    state.dragTarget = null;
+  }
+  if (state.isPanning) {
+    state.isPanning = false;
+  }
+  state.hoveredNeuron = null;
+  hideTooltip();
+  vizCanvas.style.cursor = 'default';
+});
+
+// Mouse wheel zoom — constrained: min zoom 0.5, max zoom 4
+vizCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const {x, y} = getCanvasXY(e);
+  
+  const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+  const newZoom = clamp(state.zoom * zoomFactor, 0.5, 4);
+  
+  // Zoom towards mouse position
+  const zoomRatio = newZoom / state.zoom;
+  state.panX = x - (x - state.panX) * zoomRatio;
+  state.panY = y - (y - state.panY) * zoomRatio;
+  state.zoom = newZoom;
+
+  // Clamp pan so content stays visible
+  clampPanToContent();
+  
+  renderNetwork();
+}, { passive: false });
+
+// Keyboard: Escape closes modals / deselects
+// Arrow keys navigate selected neuron (Task 15.1 — Requirement 10.3)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeAllModals();
+    state.selectedNeuron = null;
+    renderNetwork();
+    return;
+  }
+
+  // Arrow key neuron navigation — only when a neuron is selected and no modal is open
+  const sel = state.selectedNeuron;
+  if (!sel) return;
+  const modalOpen = document.querySelector('.neuron-modal.open, .training-modal.open');
+  if (modalOpen) return;
+
+  const nLayers = state.architecture.length;
+  if (!nLayers) return;
+
+  let { layer, index } = sel;
+
+  if (e.key === 'ArrowLeft') {
+    // Move to previous layer (same relative position)
+    e.preventDefault();
+    if (layer > 0) {
+      const newLayer = layer - 1;
+      const newCount = state.architecture[newLayer] || 1;
+      const newIndex = Math.min(index, newCount - 1);
+      state.selectedNeuron = { layer: newLayer, index: newIndex };
+      fetchWeightsForLayer(newLayer);
+      renderNetwork();
+    }
+  } else if (e.key === 'ArrowRight') {
+    // Move to next layer (same relative position)
+    e.preventDefault();
+    if (layer < nLayers - 1) {
+      const newLayer = layer + 1;
+      const newCount = state.architecture[newLayer] || 1;
+      const newIndex = Math.min(index, newCount - 1);
+      state.selectedNeuron = { layer: newLayer, index: newIndex };
+      fetchWeightsForLayer(newLayer);
+      renderNetwork();
+    }
+  } else if (e.key === 'ArrowUp') {
+    // Move to previous neuron in same layer
+    e.preventDefault();
+    const count = state.architecture[layer] || 1;
+    if (index > 0) {
+      state.selectedNeuron = { layer, index: index - 1 };
+      renderNetwork();
+    }
+  } else if (e.key === 'ArrowDown') {
+    // Move to next neuron in same layer
+    e.preventDefault();
+    const count = state.architecture[layer] || 1;
+    if (index < count - 1) {
+      state.selectedNeuron = { layer, index: index + 1 };
+      renderNetwork();
+    }
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════════════════════
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('open');
+  el.setAttribute('aria-hidden', 'false');
+  // Focus first focusable element
+  const focusable = el.querySelector('button, input, [tabindex]');
+  if (focusable) setTimeout(() => focusable.focus(), 50);
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden', 'true');
+}
+
+function closeAllModals() {
+  closeModal('neuron-modal');
+  closeModal('training-modal');
+}
+
+// Make neuron modal draggable
+(function initNeuronModalDrag() {
+  const modal = document.getElementById('neuron-modal');
+  const modalContent = modal.querySelector('.neuron-modal-content');
+  let isDragging = false;
+  let offsetX = 0, offsetY = 0;
+
+  modalContent.addEventListener('mousedown', e => {
+    // Don't drag if clicking on input or button
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+    
+    isDragging = true;
+    const rect = modalContent.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+    modalContent.style.cursor = 'grabbing';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const modalRect = modal.getBoundingClientRect();
+    let newLeft = e.clientX - modalRect.left - offsetX;
+    let newTop = e.clientY - modalRect.top - offsetY;
+    
+    // Clamp to modal bounds
+    const contentW = modalContent.offsetWidth;
+    const contentH = modalContent.offsetHeight;
+    newLeft = Math.max(0, Math.min(newLeft, modalRect.width - contentW));
+    newTop = Math.max(0, Math.min(newTop, modalRect.height - contentH));
+    
+    modalContent.style.left = newLeft + 'px';
+    modalContent.style.top = newTop + 'px';
+    modalContent.style.transform = 'none';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (isDragging) {
+      isDragging = false;
+      modalContent.style.cursor = 'move';
+    }
+  });
+})();
+
+// Neuron modal close button
+document.getElementById('neuron-modal-close').addEventListener('click', () => {
+  saveNeuronName();
+  closeModal('neuron-modal');
+  state.selectedNeuron = null;
+  renderNetwork();
+});
+
+// Save name on Enter in name input
+document.getElementById('nd-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    saveNeuronName();
+    closeModal('neuron-modal');
+    state.selectedNeuron = null;
+    renderNetwork();
+  }
+});
+
+// Click outside modal content to close
+document.getElementById('neuron-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('neuron-modal')) {
+    saveNeuronName();
+    closeModal('neuron-modal');
+    state.selectedNeuron = null;
+    renderNetwork();
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// FLOATING PANEL SYSTEM — drag, resize, toggle
+// ═══════════════════════════════════════════════════════════
+
+// Default positions for each panel (applied on first open if not yet positioned)
+const PANEL_DEFAULTS = {
+  log:     { top: 60,  right: 20,  width: 340, height: 440 },
+  metrics: { top: 60,  left:  20,  width: 300, height: 290 },
+  drawing: { bottom: 20, right: 20, width: 320, height: 480 },
+  image:   { top: 60,  left:  340, width: 220, height: 310 },
+  layers:  { top: 60,  left:  20,  width: 300, height: 420 },
+};
+
+function applyDefaultPosition(panel, name) {
+  const d = PANEL_DEFAULTS[name];
+  if (!d) return;
+  const ws = document.getElementById('workspace');
+  const wsW = ws.offsetWidth;
+  const wsH = ws.offsetHeight;
+
+  panel.style.width  = d.width  + 'px';
+  panel.style.height = d.height + 'px';
+
+  // Convert right/bottom to left/top so the panel is absolutely positioned
+  if (d.left  !== undefined) panel.style.left = d.left + 'px';
+  if (d.right !== undefined) panel.style.left = (wsW - d.width - d.right) + 'px';
+  if (d.top   !== undefined) panel.style.top  = d.top + 'px';
+  if (d.bottom !== undefined) panel.style.top = (wsH - d.height - d.bottom) + 'px';
+}
+
+function clampPanelToWorkspace(panel) {
+  const ws  = document.getElementById('workspace');
+  const wsW = ws.offsetWidth;
+  const wsH = ws.offsetHeight;
+  const pw  = panel.offsetWidth;
+  const ph  = panel.offsetHeight;
+  let l = parseInt(panel.style.left) || 0;
+  let t = parseInt(panel.style.top)  || 0;
+  l = Math.max(0, Math.min(l, wsW - pw));
+  t = Math.max(0, Math.min(t, wsH - ph));
+  panel.style.left = l + 'px';
+  panel.style.top  = t + 'px';
+}
+
+function bringToFront(panel) {
+  // Collect all open panels and set z-index
+  document.querySelectorAll('.side-panel.open').forEach(p => {
+    p.style.zIndex = p === panel ? '60' : '50';
+  });
+}
+
+function togglePanel(name) {
+  const panel = document.getElementById(`panel-${name}`);
+  const btn   = document.getElementById(`btn-toggle-${name}`);
+  if (!panel) return;
+
+  const isOpen = state.activePanels.has(name);
+  if (isOpen) {
+    state.activePanels.delete(name);
+    panel.classList.remove('open');
+    btn && btn.classList.remove('active');
+    btn && btn.setAttribute('aria-pressed', 'false');
+    // Stop image polling when image panel closes
+    if (name === 'image') stopImagePolling();
+  } else {
+    // Apply default position only if not yet manually positioned
+    if (!panel.dataset.positioned) {
+      applyDefaultPosition(panel, name);
+      panel.dataset.positioned = '1';
+    }
+    state.activePanels.add(name);
+    panel.classList.add('open');
+    btn && btn.classList.add('active');
+    btn && btn.setAttribute('aria-pressed', 'true');
+    bringToFront(panel);
+    // Start image polling when image panel opens
+    if (name === 'image') startImagePolling();
+  }
+
+  // Neural visualizer always fills full workspace — just re-render
+  setTimeout(() => resizeCanvas(), 20);
+}
+
+document.getElementById('btn-toggle-log')    .addEventListener('click', () => togglePanel('log'));
+document.getElementById('btn-toggle-metrics').addEventListener('click', () => togglePanel('metrics'));
+document.getElementById('btn-toggle-drawing').addEventListener('click', () => togglePanel('drawing'));
+document.getElementById('btn-toggle-image')  .addEventListener('click', () => togglePanel('image'));
+document.getElementById('btn-toggle-layers') .addEventListener('click', () => { togglePanel('layers'); renderLayersPanel(); });
+
+// Panel close buttons
+document.querySelectorAll('.panel-close-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const name = btn.dataset.panel;
+    if (name) togglePanel(name);
+  });
+});
+
+// ── Drag-to-move panels ──────────────────────────────────────
+(function initPanelDrag() {
+  let dragPanel = null, dragOffX = 0, dragOffY = 0;
+
+  document.querySelectorAll('.panel-header').forEach(header => {
+    header.addEventListener('mousedown', e => {
+      // Don't start drag on the close button
+      if (e.target.closest('.panel-close-btn')) return;
+      const panel = header.closest('.side-panel');
+      if (!panel) return;
+
+      dragPanel = panel;
+      bringToFront(panel);
+
+      const rect = panel.getBoundingClientRect();
+      const ws   = document.getElementById('workspace').getBoundingClientRect();
+      dragOffX = e.clientX - rect.left;
+      dragOffY = e.clientY - rect.top;
+
+      // Ensure panel has explicit left/top (convert from any right/bottom)
+      panel.style.left = (rect.left - ws.left) + 'px';
+      panel.style.top  = (rect.top  - ws.top)  + 'px';
+      panel.style.right  = '';
+      panel.style.bottom = '';
+
+      e.preventDefault();
+    });
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragPanel) return;
+    const ws   = document.getElementById('workspace').getBoundingClientRect();
+    const pw   = dragPanel.offsetWidth;
+    const ph   = dragPanel.offsetHeight;
+    let newL = e.clientX - ws.left - dragOffX;
+    let newT = e.clientY - ws.top  - dragOffY;
+    // Clamp inside workspace
+    newL = Math.max(0, Math.min(newL, ws.width  - pw));
+    newT = Math.max(0, Math.min(newT, ws.height - ph));
+    dragPanel.style.left = newL + 'px';
+    dragPanel.style.top  = newT + 'px';
+  });
+
+  document.addEventListener('mouseup', () => { dragPanel = null; });
+})();
+
+// ═══════════════════════════════════════════════════════════
+// LOG TERMINAL
+// ═══════════════════════════════════════════════════════════
+
+const LOG_PFX = {
+  cmd:    '[USER]  ', init:   '[INIT]  ', fwd:    '[FWD]   ',
+  back:   '[BACK]  ', result: '[RES]   ', error:  '[ERR]   ',
+  crash:  '[CRASH] ', info:   '[INFO]  ', sep:    '',
+};
+
+function appendLog(msg, type = 'info', pfx = null) {
+  const el  = document.createElement('div');
+  el.className = `log-line ${type}`;
+  const p   = pfx !== null ? pfx : (LOG_PFX[type] || '[LOG]   ');
+  el.innerHTML =
+    `<span class="log-ts">${ts()}</span>` +
+    `<span class="log-pfx">${p}</span>` +
+    `<span class="log-msg">${msg}</span>`;
+  logOutput.appendChild(el);
+  logOutput.scrollTop = logOutput.scrollHeight;
+
+  // Limit to 1000 entries
+  while (logOutput.children.length > 1000) {
+    logOutput.removeChild(logOutput.firstChild);
+  }
+}
+
+function appendCrashBox(trace) {
+  const el = document.createElement('div');
+  el.className = 'crash-box';
+  el.textContent = 'TRACEBACK:\n' + trace;
+  logOutput.appendChild(el);
+  logOutput.scrollTop = logOutput.scrollHeight;
+}
+
+function logSep() { appendLog('─'.repeat(44), 'sep'); }
+
+// ── Command execution ────────────────────────────────────────
+async function executeCommand(cmd) {
+  if (state.busy) return;
+  state.busy = true;  setStatus('busy');
+  setProgress(0);
+
+  // History
+  if (cmd.trim()) {
+    state.cmdHistory.unshift(cmd);
+    if (state.cmdHistory.length > 30) state.cmdHistory.pop();
+    state.histIdx = -1;
+  }
+
+  appendLog(escHtml(cmd), 'cmd');
+  logSep();
+
+  const parts = cmd.trim().split(/\s+/);
+
+  // Start viz polling for live activation updates during training
+  startVizPolling();
+
+  // Client-only commands
+  if (parts[0] === '/help') {
+    appendLog('Available commands:', 'info');
+    appendLog('  <span style="color:var(--cyan)">/train [min] [lr]</span>  — train the network', 'info');
+    appendLog('  <span style="color:var(--cyan)">/test  [samples]</span>   — evaluate accuracy', 'info');
+    appendLog('  <span style="color:var(--cyan)">/predict [path]</span>    — classify image', 'info');
+    appendLog('  <span style="color:var(--cyan)">/save</span>              — export session JSON', 'info');
+    appendLog('  <span style="color:var(--cyan)">/clear</span>             — clear terminal', 'info');
+    logSep();
+    stopVizPolling();
+    state.busy = false; setStatus('idle'); setProgress(null); return;
+  }
+  if (parts[0] === '/clear') {
+    logOutput.innerHTML = '';
+    stopVizPolling();
+    state.busy = false; setStatus('idle'); setProgress(null); return;
+  }
+
+  // Backend SSE stream
+  try {
+    // Create abort controller for this training session
+    state.trainingAbortController = new AbortController();
+    
+    const res = await fetch('/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: cmd }),
+      signal: state.trainingAbortController.signal,
+    });
+
+    if (!res.ok) {
+      const txt   = await res.text();
+      const title = txt.match(/<title>(.*?)<\/title>/i)?.[1] || res.statusText;
+      appendLog(`HTTP ${res.status}: ${escHtml(title)}`, 'error');
+      setStatus('error');
+      stopVizPolling();
+      state.busy = false; setProgress(null); return;
+    }
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+
+      const events = buf.split('\n\n');
+      buf = events.pop(); // keep incomplete tail
+
+      for (const block of events) {
+        if (!block.trim()) continue;
+        let evType = 'message', evData = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) evType = line.slice(6).trim();
+          if (line.startsWith('data:'))  evData = line.slice(5).trim();
+        }
+        if (!evData) continue;
+
+        let payload;
+        try { payload = JSON.parse(evData); } catch { continue; }
+
+        handleSSEEvent(evType, payload);
+      }
+    }
+
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      // Training was aborted by user
+      appendLog('Training aborted.', 'info');
+    } else {
+      appendLog(`Connection failed: <span style="color:var(--red)">${escHtml(e.message)}</span>`, 'error');
+      setStatus('error');
+    }
+  } finally {
+    state.trainingAbortController = null;
+  }
+
+  logSep();
+  appendLog('Done.', 'info');
+  setProgress(null);
+
+  // Stop viz polling and do a final refresh
+  stopVizPolling();
+  await refreshViz();
+
+  if (statusDot.className.includes('error')) {
+    // keep error state
+  } else {
+    setStatus('idle');
+  }
+  state.busy = false;
+}
+
+/**
+ * Process a single SSE event.
+ */
+function handleSSEEvent(evType, payload) {
+  switch (evType) {
+    case 'log':
+      appendLog(escHtml(payload.msg), payload.type || 'info');
+      break;
+
+    case 'cost':
+      updateMetric('cost', payload.value);
+      break;
+
+    case 'progress':
+      setProgress(payload.pct);
+      // Update progress percentage display
+      const pctText = payload.pct + '%';
+      trainProgressBar.setAttribute('aria-label', `Training progress: ${pctText}`);
+      break;
+
+    case 'result':
+      if (payload.type === 'trained') {
+        state.stepCount += payload.steps;
+        updateMetric('steps', state.stepCount);
+        updateMetric('cost',  payload.cost);
+        // Poll background accuracy (may have been updated by server)
+        fetch('/bg_accuracy').then(r => r.json()).then(d => {
+          if (d.ok && d.accuracy !== null) updateMetric('accuracy', d.accuracy);
+        }).catch(() => {});
+      } else if (payload.type === 'accuracy') {
+        updateMetric('accuracy', payload.accuracy);
+      } else if (payload.type === 'prediction') {
+        updateMetric('prediction',  payload.digit);
+        updateMetric('confidence',  payload.confidence);
+      } else if (payload.type === 'save') {
+        state.lastSession = payload.session;
+        downloadJSON(payload.session, `nn_session_${Date.now()}.json`);
+        appendLog('Session JSON downloaded.', 'result');
+      }
+      break;
+
+    case 'error':
+      appendLog(escHtml(payload.msg), 'error');
+      setStatus('error');
+      break;
+
+    case 'crash':
+      appendLog('Server traceback:', 'crash');
+      appendCrashBox(payload.trace || '(no details)');
+      setStatus('error');
+      break;
+
+    case 'done':
+      break;
+  }
+}
+
+// ── Log input ────────────────────────────────────────────────
+logInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const cmd = logInput.value.trim();
+    if (cmd) { logInput.value = ''; executeCommand(cmd); }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (state.histIdx < state.cmdHistory.length - 1) {
+      state.histIdx++;
+      logInput.value = state.cmdHistory[state.histIdx];
+    }
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (state.histIdx > 0) { state.histIdx--; logInput.value = state.cmdHistory[state.histIdx]; }
+    else { state.histIdx = -1; logInput.value = ''; }
+  }
+});
+
+document.getElementById('btn-exec').addEventListener('click', () => {
+  const cmd = logInput.value.trim();
+  if (cmd) { logInput.value = ''; executeCommand(cmd); }
+});
+
+document.querySelectorAll('.quick-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const cmd = btn.dataset.cmd;
+    if (cmd) { logInput.value = ''; executeCommand(cmd); }
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// METRICS PANEL
+// ═══════════════════════════════════════════════════════════
+
+function formatMetricValue(name, value) {
+  if (value === null || value === undefined) return '—';
+  switch (name) {
+    case 'accuracy':   return (value * 100).toFixed(1) + '%';
+    case 'confidence': return (value * 100).toFixed(1) + '%';
+    case 'cost':       return typeof value === 'number' ? value.toFixed(5) : value;
+    case 'steps':      return Number(value).toLocaleString();
+    default:           return String(value);
+  }
+}
+
+function updateMetric(name, value) {
+  const el = document.getElementById(`metric-${name}`);
+  if (el) el.textContent = formatMetricValue(name, value);
+}
+
+// ═══════════════════════════════════════════════════════════
+// TRAINING CONTROLLER
+// ═══════════════════════════════════════════════════════════
+
+const trainDurationSlider = document.getElementById('train-duration');
+const trainDurationVal    = document.getElementById('train-duration-val');
+const trainInstancesSlider = document.getElementById('train-instances');
+const trainInstancesVal    = document.getElementById('train-instances-val');
+
+trainDurationSlider.addEventListener('input', () => {
+  trainDurationVal.value = trainDurationSlider.value + ' min';
+});
+
+trainInstancesSlider.addEventListener('input', () => {
+  trainInstancesVal.value = trainInstancesSlider.value;
+});
+
+document.getElementById('btn-start-training').addEventListener('click', () => {
+  openModal('training-modal');
+});
+
+document.getElementById('training-modal-close').addEventListener('click', () => {
+  closeModal('training-modal');
+});
+
+document.getElementById('btn-training-cancel').addEventListener('click', () => {
+  closeModal('training-modal');
+});
+
+document.getElementById('btn-start-training').addEventListener('click', () => {
+  const btn = document.getElementById('btn-start-training');
+  
+  // If training is active, stop it
+  if (state.busy && state.trainingAbortController) {
+    // Tell the server to stop training threads
+    fetch('/stop_training', { method: 'POST' }).catch(() => {});
+    state.trainingAbortController.abort();
+    state.trainingAbortController = null;
+    state.busy = false;
+    setStatus('idle');
+    setProgress(null);
+    stopVizPolling();
+    btn.textContent = '▶ TRAIN';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-primary');
+    appendLog('Training stopped by user.', 'info');
+    logSep();
+    return;
+  }
+  
+  // Otherwise, start training
+  openModal('training-modal');
+});
+
+document.getElementById('btn-training-start').addEventListener('click', () => {
+  const duration = parseFloat(trainDurationSlider.value) || 5;
+  const lr       = parseFloat(document.getElementById('train-lr').value) || 0.01;
+  const instances = parseInt(trainInstancesSlider.value) || 1;
+  closeModal('training-modal');
+
+  // Open log panel so user can see progress
+  if (!state.activePanels.has('log')) togglePanel('log');
+
+  const cmd = `/train ${duration} ${lr} ${instances}`;
+  executeCommand(cmd);
+
+  // Change button to "Stop" while training
+  const btn = document.getElementById('btn-start-training');
+  btn.textContent = '⏹ STOP';
+  btn.classList.add('btn-danger');
+  btn.classList.remove('btn-primary');
+  // Restore after command finishes (simple approach: watch busy state)
+  const restoreBtn = setInterval(() => {
+    if (!state.busy) {
+      btn.textContent = '▶ TRAIN';
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-primary');
+      clearInterval(restoreBtn);
+    }
+  }, 500);
+});
+
+document.getElementById('training-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('training-modal')) closeModal('training-modal');
+});
+
+// ═══════════════════════════════════════════════════════════
+// SESSION MANAGER
+// ═══════════════════════════════════════════════════════════
+
+function downloadJSON(data, filename) {
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('btn-save-session').addEventListener('click', () => {
+  if (state.busy) { appendLog('Wait for current operation to finish.', 'info'); return; }
+  if (!state.activePanels.has('log')) togglePanel('log');
+  executeCommand('/save');
+});
+
+document.getElementById('btn-load-session').addEventListener('click', () => {
+  document.getElementById('session-file-input').click();
+});
+
+document.getElementById('session-file-input').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = '';
+
+  if (!state.activePanels.has('log')) togglePanel('log');
+  appendLog(`Loading session: <span style="color:var(--cyan)">${escHtml(file.name)}</span>`, 'init');
+
+  let session;
+  try {
+    const text = await file.text();
+    session    = JSON.parse(text);
+  } catch (err) {
+    appendLog(`Invalid JSON: <span style="color:var(--red)">${escHtml(err.message)}</span>`, 'error');
+    return;
+  }
+
+  const arch = session?.architecture;
+  if (!Array.isArray(arch)) {
+    appendLog('Invalid session file — missing <span style="color:var(--cyan)">architecture</span> field.', 'error');
+    return;
+  }
+  appendLog(`Architecture in file: <span style="color:var(--cyan)">${arch.join('→')}</span>`, 'info');
+
+  try {
+    const res  = await fetch('/load_session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      appendLog(`Session restored — <span style="color:var(--cyan)">${escHtml(data.msg)}</span>`, 'result');
+      await refreshViz();
+    } else {
+      appendLog(`Load error: <span style="color:var(--red)">${escHtml(data.msg)}</span>`, 'error');
+      if (data.trace) appendCrashBox(data.trace);
+    }
+  } catch (err) {
+    appendLog(`Network error: <span style="color:var(--red)">${escHtml(err.message)}</span>`, 'error');
+  }
+  logSep();
+});
+
+// ═══════════════════════════════════════════════════════════
+// DRAWING WINDOW
+// ═══════════════════════════════════════════════════════════
+
+const drawCanvas = document.getElementById('drawing-canvas');
+const drawCtx    = drawCanvas.getContext('2d');
+let   isDrawing  = false;
+let   lastDrawX  = 0, lastDrawY = 0;
+
+// Initialize black background (MNIST format: white digit on black)
+drawCtx.fillStyle = '#000000';
+drawCtx.fillRect(0, 0, 280, 280);
+drawCtx.strokeStyle = '#ffffff';
+drawCtx.lineWidth   = 22;
+drawCtx.lineCap     = 'round';
+drawCtx.lineJoin    = 'round';
+
+function getDrawXY(e) {
+  const rect = drawCanvas.getBoundingClientRect();
+  const scaleX = drawCanvas.width  / rect.width;
+  const scaleY = drawCanvas.height / rect.height;
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+}
+
+drawCanvas.addEventListener('mousedown', e => {
+  isDrawing = true;
+  const {x, y} = getDrawXY(e);
+  lastDrawX = x; lastDrawY = y;
+  drawCtx.beginPath();
+  drawCtx.arc(x, y, 11, 0, Math.PI * 2);
+  drawCtx.fillStyle = '#fff';
+  drawCtx.fill();
+});
+
+drawCanvas.addEventListener('mousemove', e => {
+  if (!isDrawing) return;
+  const {x, y} = getDrawXY(e);
+  drawCtx.beginPath();
+  drawCtx.moveTo(lastDrawX, lastDrawY);
+  drawCtx.quadraticCurveTo(
+    (lastDrawX + x) / 2, (lastDrawY + y) / 2, x, y
+  );
+  drawCtx.stroke();
+  lastDrawX = x; lastDrawY = y;
+});
+
+drawCanvas.addEventListener('mouseup',    () => { isDrawing = false; });
+drawCanvas.addEventListener('mouseleave', () => { isDrawing = false; });
+
+// Touch support
+drawCanvas.addEventListener('touchstart', e => { e.preventDefault(); drawCanvas.dispatchEvent(new MouseEvent('mousedown', {clientX: e.touches[0].clientX, clientY: e.touches[0].clientY})); });
+drawCanvas.addEventListener('touchmove',  e => { e.preventDefault(); drawCanvas.dispatchEvent(new MouseEvent('mousemove', {clientX: e.touches[0].clientX, clientY: e.touches[0].clientY})); });
+drawCanvas.addEventListener('touchend',   e => { e.preventDefault(); isDrawing = false; });
+
+document.getElementById('btn-clear-drawing').addEventListener('click', () => {
+  drawCtx.fillStyle = '#000000';
+  drawCtx.fillRect(0, 0, 280, 280);
+  // Re-apply stroke settings after fillRect (some browsers reset context state)
+  drawCtx.strokeStyle = '#ffffff';
+  drawCtx.lineWidth   = 22;
+  drawCtx.lineCap     = 'round';
+  drawCtx.lineJoin    = 'round';
+  document.getElementById('drawing-digit').textContent      = '—';
+  document.getElementById('drawing-confidence').textContent = '—';
+  _lastDrawingDataURL = null;
+  hideCorrectionRow();
+});
+
+document.getElementById('btn-predict-drawing').addEventListener('click', async () => {
+  const imageData = drawCanvas.toDataURL('image/png');
+  _lastDrawingDataURL = imageData;   // save for potential correction
+  hideCorrectionRow();
+  try {
+    const res = await fetch('/predict_canvas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: imageData }),
+    });
+    if (!res.ok) {
+      appendLog('Prediction endpoint not available. Add /predict_canvas to app.py.', 'error');
+      return;
+    }
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('drawing-digit').textContent      = data.digit;
+      document.getElementById('drawing-confidence').textContent = (data.confidence * 100).toFixed(1) + '%';
+      updateMetric('prediction',  data.digit);
+      updateMetric('confidence',  data.confidence);
+      await refreshViz();
+      // Update image panel immediately
+      if (state.activePanels.has('image')) {
+        const imgRes = await fetch('/current_image');
+        if (imgRes.ok) { const d = await imgRes.json(); if (d.ok) updateImagePanel(d); }
+      }
+      // Always show correction row so user can confirm or fix
+      showCorrectionRow(data.digit);
+    } else {
+      appendLog(`Prediction error: ${escHtml(data.msg || 'unknown')}`, 'error');
+    }
+  } catch (err) {
+    appendLog(`Prediction failed: ${escHtml(err.message)}`, 'error');
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// CURRENT IMAGE PANEL
+// ═══════════════════════════════════════════════════════════
+
+const imgCanvas  = document.getElementById('current-img-canvas');
+const imgCtx     = imgCanvas.getContext('2d');
+const imgModeBadge = document.getElementById('img-mode-badge');
+const imgLabel     = document.getElementById('img-label');
+const imgPredicted = document.getElementById('img-predicted');
+const imgResult    = document.getElementById('img-result');
+
+let _imgPollId = null;
+
+/**
+ * Render a flat 784-float pixel array onto the 140×140 canvas (5× zoom).
+ */
+function renderCurrentImage(pixels) {
+  if (!pixels || pixels.length !== 784) {
+    imgCtx.fillStyle = '#050905';
+    imgCtx.fillRect(0, 0, 140, 140);
+    return;
+  }
+  const imageData = imgCtx.createImageData(28, 28);
+  for (let i = 0; i < 784; i++) {
+    const v = Math.round(clamp(pixels[i], 0, 1) * 255);
+    imageData.data[i * 4 + 0] = v;
+    imageData.data[i * 4 + 1] = v;
+    imageData.data[i * 4 + 2] = v;
+    imageData.data[i * 4 + 3] = 255;
+  }
+  // Draw at 28×28 then scale up via CSS image-rendering: pixelated
+  const tmp = document.createElement('canvas');
+  tmp.width = 28; tmp.height = 28;
+  tmp.getContext('2d').putImageData(imageData, 0, 0);
+  imgCtx.clearRect(0, 0, 140, 140);
+  imgCtx.drawImage(tmp, 0, 0, 140, 140);
+}
+
+/**
+ * Update the image panel metadata fields.
+ */
+function updateImagePanel(data) {
+  const { pixels, label, predicted, mode } = data;
+
+  renderCurrentImage(pixels);
+
+  // Mode badge
+  imgModeBadge.className = `img-mode-badge img-mode-${mode || 'idle'}`;
+  imgModeBadge.textContent = (mode || 'idle').toUpperCase();
+
+  // Label
+  imgLabel.textContent = label !== null && label !== undefined ? label : '—';
+
+  // Predicted
+  imgPredicted.textContent = predicted !== null && predicted !== undefined ? predicted : '—';
+
+  // Result (correct / wrong / unknown)
+  if (label !== null && label !== undefined && predicted !== null && predicted !== undefined) {
+    const ok = label === predicted;
+    imgResult.textContent = ok ? '✓ CORRECT' : '✗ WRONG';
+    imgResult.className   = 'img-meta-val ' + (ok ? 'img-correct' : 'img-wrong');
+  } else {
+    imgResult.textContent = '—';
+    imgResult.className   = 'img-meta-val';
+  }
+}
+
+/**
+ * Poll /current_image while the image panel is open.
+ * Runs at ~10 fps during busy, ~2 fps when idle.
+ */
+function startImagePolling() {
+  if (_imgPollId !== null) return;
+  async function poll() {
+    if (!state.activePanels.has('image')) { _imgPollId = null; return; }
+    try {
+      const res = await fetch('/current_image');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) updateImagePanel(data);
+      }
+    } catch (_) {}
+    const delay = state.busy ? 100 : 500;
+    _imgPollId = setTimeout(poll, delay);
+  }
+  _imgPollId = setTimeout(poll, 0);
+}
+
+function stopImagePolling() {
+  if (_imgPollId !== null) { clearTimeout(_imgPollId); _imgPollId = null; }
+}
+
+// Hook into togglePanel to start/stop polling
+const _origTogglePanel = togglePanel;
+// We'll patch after togglePanel is defined — see below.
+
+// ═══════════════════════════════════════════════════════════
+// DRAWING CORRECTION (backprop on wrong user prediction)
+// ═══════════════════════════════════════════════════════════
+
+// Keep a reference to the last drawn image data URL for correction
+let _lastDrawingDataURL = null;
+
+/**
+ * Show the correction row after a prediction.
+ * Highlights the predicted digit button in red.
+ */
+function showCorrectionRow(predictedDigit) {
+  const row = document.getElementById('correction-row');
+  row.classList.add('visible');
+  // Reset all buttons
+  row.querySelectorAll('.digit-btn').forEach(btn => {
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    if (parseInt(btn.dataset.digit) === predictedDigit) {
+      btn.style.borderColor = 'var(--red)';
+      btn.style.color = 'var(--red)';
+    }
+  });
+}
+
+function hideCorrectionRow() {
+  document.getElementById('correction-row').classList.remove('visible');
+}
+
+// Wire up digit correction buttons
+document.querySelectorAll('.digit-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const correctLabel = parseInt(btn.dataset.digit);
+    if (!_lastDrawingDataURL) return;
+
+    // Disable all digit buttons immediately — one rating only
+    document.querySelectorAll('.digit-btn').forEach(b => {
+      b.disabled = true;
+      b.style.opacity = '0.4';
+      b.style.cursor  = 'not-allowed';
+    });
+    btn.style.opacity     = '1';
+    btn.style.borderColor = 'var(--green)';
+    btn.style.color       = 'var(--green)';
+
+    try {
+      const res = await fetch('/correct_drawing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image: _lastDrawingDataURL,
+          label: correctLabel,
+          learning_rate: 0.01,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        updateMetric('cost', data.cost);
+        if (state.activePanels.has('log')) {
+          appendLog(`Correction: label=<span style="color:var(--cyan)">${correctLabel}</span> → backprop applied. New pred=<span style="color:var(--green)">${data.digit}</span> cost=${data.cost}`, 'back');
+        }
+        await refreshViz();
+        if (state.activePanels.has('image')) {
+          const imgRes = await fetch('/current_image');
+          if (imgRes.ok) { const d = await imgRes.json(); if (d.ok) updateImagePanel(d); }
+        }
+      } else {
+        appendLog(`Correction failed: ${escHtml(data.msg || 'unknown')}`, 'error');
+      }
+    } catch (err) {
+      appendLog(`Correction error: ${escHtml(err.message)}`, 'error');
+    }
+
+    // Always reset canvas and hide correction row after one rating
+    setTimeout(() => {
+      _lastDrawingDataURL = null;
+      hideCorrectionRow();
+      // Re-enable buttons for next use
+      document.querySelectorAll('.digit-btn').forEach(b => {
+        b.disabled = false;
+        b.style.opacity    = '';
+        b.style.cursor     = '';
+        b.style.borderColor = '';
+        b.style.color       = '';
+      });
+      // Clear canvas
+      drawCtx.fillStyle = '#000000';
+      drawCtx.fillRect(0, 0, 280, 280);
+      drawCtx.strokeStyle = '#ffffff';
+      drawCtx.lineWidth   = 22;
+      drawCtx.lineCap     = 'round';
+      drawCtx.lineJoin    = 'round';
+      document.getElementById('drawing-digit').textContent      = '—';
+      document.getElementById('drawing-confidence').textContent = '—';
+    }, 800); // brief pause so user sees the green highlight
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// THEME TOGGLE
+// ═══════════════════════════════════════════════════════════
+
+(function initTheme() {
+  const root = document.documentElement;
+  const btn  = document.getElementById('btn-theme-toggle');
+  const iconDark  = document.getElementById('theme-icon-dark');
+  const iconLight = document.getElementById('theme-icon-light');
+
+  // Restore saved preference or default to dark
+  const saved = localStorage.getItem('kronos-theme') || 'dark';
+  root.setAttribute('data-theme', saved);
+  updateThemeIcon(saved);
+
+  btn.addEventListener('click', () => {
+    const current = root.getAttribute('data-theme') || 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('kronos-theme', next);
+    updateThemeIcon(next);
+    renderNetwork(); // re-render canvas with new theme colors
+  });
+
+  function updateThemeIcon(theme) {
+    if (theme === 'light') {
+      iconDark.style.display  = 'none';
+      iconLight.style.display = '';
+      btn.title = 'Switch to dark mode';
+      btn.setAttribute('aria-label', 'Switch to dark mode');
+    } else {
+      iconDark.style.display  = '';
+      iconLight.style.display = 'none';
+      btn.title = 'Switch to light mode';
+      btn.setAttribute('aria-label', 'Switch to light mode');
+    }
+  }
+})();
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+
+async function boot() {
+  // Initial canvas size — visualizer always fills full workspace
+  resizeCanvas();
+
+  // Open log panel by default (floating)
+  togglePanel('log');
+
+  // Boot messages
+  await new Promise(r => setTimeout(r, 100));
+  logSep();
+  appendLog('kronos.io <span style="color:var(--cyan)">v3.0</span> — Neural Network Visualizer', 'init');
+  appendLog('Architecture: <span style="color:var(--cyan)">784</span>→<span style="color:var(--cyan)">64</span>→<span style="color:var(--cyan)">32</span>→<span style="color:var(--cyan)">10</span>', 'init');
+  appendLog('Activations: <span style="color:var(--cyan)">ReLU</span> (hidden) + <span style="color:var(--cyan)">Sigmoid</span> (output)', 'init');
+  logSep();
+  appendLog('Commands: <span style="color:var(--cyan)">/train</span> · <span style="color:var(--cyan)">/test</span> · <span style="color:var(--cyan)">/predict</span> · <span style="color:var(--cyan)">/save</span> · <span style="color:var(--cyan)">/help</span>', 'info');
+  appendLog('Drag panel headers to move · Resize from corner · Draw white digits on black', 'info');
+  logSep();
+
+  // Load initial snapshot
+  await refreshViz();
+
+  // Fetch weights for all layers to show colored connections
+  fetchAllWeights();
+
+  logInput.focus();
+}
+
+/**
+ * Fetch weights for all layers to enable colored connection rendering.
+ */
+async function fetchAllWeights() {
+  try {
+    const res = await fetch('/weights');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.ok && data.weights) {
+      // Cache weights for each layer
+      data.weights.forEach((layerWeights, idx) => {
+        if (layerWeights && layerWeights.length > 0) {
+          state.weightCache.set(idx, layerWeights);
+        }
+      });
+      renderNetwork();
+    }
+  } catch (_) {}
+}
+
+boot();
+
+</script>
+</body>
+</html>

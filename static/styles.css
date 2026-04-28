@@ -1,0 +1,6 @@
+body {
+    background-color: black;
+    color: white; /* opcional para que el texto se vea */
+    margin: 0;
+    font-family: Arial, sans-serif;
+}
